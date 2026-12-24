@@ -2298,6 +2298,12 @@ kbd {
     font-weight: 700;
 }
 
+.auth-panel .panel-footer {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .setting-select,
 .setting-input {
     background: rgba(255, 255, 255, 0.055);
