@@ -268,6 +268,10 @@ export class UIManager {
             const trackMode = this.el.mpTrackSelect?.value || 'BASIC';
             this.handlers.onMpQuickMatch(trackMode);
         });
+        document.getElementById('btn-mp-offline-ghost')?.addEventListener('click', () => {
+            const trackMode = this.el.mpTrackSelect?.value || 'BASIC';
+            this.handlers.onMpOfflineGhost?.(trackMode);
+        });
         document.getElementById('btn-mp-host')?.addEventListener('click', () => {
             const trackMode = this.el.mpTrackSelect?.value || 'SPEEDWAY';
             this.handlers.onMpHostRoom(trackMode);

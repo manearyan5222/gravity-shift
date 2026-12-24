@@ -3388,3 +3388,422 @@ kbd {
         animation: none !important;
     }
 }
+
+/* =====================================================================
+   FREE FIRE–STYLE HORIZONTAL LOBBY DASHBOARD (Zero Scroll in Landscape)
+   ===================================================================== */
+@media (orientation: landscape) {
+    .menu-hero-screen {
+        padding: 0 !important;
+        overflow: hidden !important;
+        justify-content: flex-start;
+        background:
+            radial-gradient(ellipse 65% 55% at 50% 50%, rgba(56, 189, 248, 0.08), transparent 70%),
+            linear-gradient(180deg, rgba(2, 6, 18, 0.42) 0%, rgba(2, 6, 18, 0.08) 28%, rgba(2, 6, 18, 0.14) 72%, rgba(2, 6, 18, 0.56) 100%);
+    }
+
+    .menu-hero-panel {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        overflow: hidden !important;
+        animation: none !important;
+        pointer-events: none;
+    }
+
+    .menu-hero-panel::before {
+        display: none !important;
+    }
+
+    .menu-hero-panel .menu-buttons {
+        display: contents;
+    }
+
+    .menu-hero-panel .hero-brand,
+    .menu-hero-panel .account-bar,
+    .menu-hero-panel .btn-hero-cta,
+    .menu-hero-panel .menu-featured-grid,
+    .menu-hero-panel .menu-utility-grid,
+    .menu-hero-panel .legend-strip,
+    .menu-hero-panel .controls-mini,
+    .menu-hero-panel .credits-line {
+        position: fixed;
+        pointer-events: auto;
+        margin: 0 !important;
+        z-index: 4;
+    }
+
+    /* Top-left floating Brand Crest */
+    .menu-hero-panel .hero-brand {
+        top: 14px;
+        left: 16px;
+        gap: 11px;
+        padding: 8px 15px 8px 9px;
+        border-radius: 18px;
+        background: rgba(6, 12, 26, 0.62);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.65);
+    }
+
+    .menu-hero-panel .hero-icon-gem {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+    }
+
+    .menu-hero-panel .hero-icon-wrap {
+        border-radius: 15px;
+        padding: 2px;
+    }
+
+    .menu-hero-panel .eyebrow {
+        font-size: 8.5px;
+        letter-spacing: 0.22em;
+        margin-bottom: 2px;
+    }
+
+    .menu-hero-panel .game-title {
+        font-size: clamp(19px, 2.4vw, 25px);
+        letter-spacing: 0.10em;
+        line-height: 1.02;
+    }
+
+    /* Top-left Pilot Account Chip right below brand */
+    .menu-hero-panel .account-bar {
+        top: 84px;
+        left: 16px;
+        justify-content: flex-start;
+        gap: 6px;
+    }
+
+    .menu-hero-panel .subtitle {
+        position: fixed;
+        top: 124px;
+        left: 18px;
+        max-width: 280px;
+        margin: 0 !important;
+        padding: 8px 12px;
+        border-radius: 12px;
+        font-size: 12px;
+        line-height: 1.4;
+        background: rgba(6, 12, 26, 0.44);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: rgba(226, 232, 240, 0.84);
+        pointer-events: none;
+        z-index: 3;
+    }
+
+    /* Top-right compact horizontal utility bar (Free Fire toolbar feel) */
+    .menu-hero-panel .menu-utility-grid {
+        top: 14px;
+        right: 16px;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 7px;
+    }
+
+    .menu-hero-panel .btn-util {
+        min-height: 44px;
+        padding: 7px 12px;
+        border-radius: 13px;
+        background: rgba(6, 12, 26, 0.64);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+        gap: 7px;
+    }
+
+    .menu-hero-panel .util-copy small {
+        display: none;
+    }
+
+    .menu-hero-panel .util-copy strong {
+        font-size: 11.5px;
+        white-space: nowrap;
+    }
+
+    /* Bottom-right Free Fire Action Dock: Customize + Account stacked over HUGE PLAY NOW */
+    .menu-hero-panel .menu-featured-grid {
+        right: 18px;
+        bottom: 126px;
+        width: min(326px, 38vw);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .menu-hero-panel .btn-featured {
+        min-height: 60px;
+        padding: 10px 12px;
+        border-radius: 16px;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+
+    .menu-hero-panel .btn-hero-cta {
+        right: 18px;
+        bottom: 42px;
+        width: min(326px, 38vw);
+        min-height: 74px;
+        padding: 13px 20px;
+        border-radius: 19px;
+    }
+
+    .menu-hero-panel .cta-copy strong {
+        font-size: 20px;
+    }
+
+    .menu-hero-panel .cta-copy small {
+        font-size: 10px;
+        white-space: nowrap;
+    }
+
+    /* Bottom-left Gravity Legend + Key Hints */
+    .menu-hero-panel .legend-strip {
+        left: 16px;
+        bottom: 12px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        background: rgba(6, 12, 26, 0.62);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        gap: 5px;
+    }
+
+    .menu-hero-panel .controls-mini {
+        left: 18px;
+        bottom: 50px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(6, 12, 26, 0.45);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        gap: 8px;
+    }
+
+    /* Bottom-right Credits */
+    .menu-hero-panel .credits-line {
+        right: 18px;
+        bottom: 12px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        background: rgba(6, 12, 26, 0.56);
+        gap: 8px;
+        font-size: 9.5px;
+        letter-spacing: 0.16em;
+    }
+
+    /* Showcase pills gracefully positioned mid-left */
+    .hero-showcase-strip {
+        left: 16px;
+        right: auto;
+        bottom: 92px;
+        justify-content: flex-start;
+    }
+
+    /* Re-center astrolabe & drifting astronauts around the FULL-BLEED live 3D hero! */
+    .hero-astrolabe {
+        left: 50%;
+        top: 50%;
+        width: min(500px, 78dvh);
+        height: min(500px, 78dvh);
+        opacity: 0.62;
+    }
+
+    .drifter-astro-1 { top: 15%; right: 26%; left: auto; width: 78px; }
+    .drifter-astro-2 { top: 44%; right: 28%; left: auto; width: 66px; }
+    .drifter-astro-3 { bottom: 18%; left: 26%; right: auto; width: 68px; }
+    .drifter-astro-4 { top: 21%; left: 25%; right: auto; width: 62px; }
+    .drifter-coin-1 { top: 24%; right: 16%; }
+    .drifter-coin-2 { bottom: 26%; left: 36%; right: auto; }
+    .drifter-coin-3 { top: 18%; left: 40%; }
+    .drifter-crystal-1 { top: 62%; left: 30%; right: auto; }
+    .drifter-crystal-2 { top: 14%; left: 54%; right: auto; }
+    .drifter-crystal-3 { top: 48%; left: 14%; }
+    .drifter-crystal-4 { top: 28%; right: 10%; }
+    .drifter-crystal-5 { bottom: 20%; right: 34%; left: auto; }
+    .drifter-crystal-6 { top: 68%; right: 42%; }
+    .drifter-plat-1 { top: 34%; left: 19%; width: 58px; }
+    .drifter-plat-2 { top: 22%; right: 42%; bottom: auto; width: 52px; }
+}
+
+/* Compact horizontal phones (844x390, 740x360, 915x412) — guaranteed ZERO scroll & crisp fit */
+@media (orientation: landscape) and (max-height: 540px) {
+    .menu-hero-panel .hero-brand {
+        top: 8px;
+        left: 10px;
+        padding: 5px 11px 5px 6px;
+        border-radius: 14px;
+        gap: 8px;
+    }
+
+    .menu-hero-panel .hero-icon-gem {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+    }
+
+    .menu-hero-panel .eyebrow {
+        font-size: 7.5px;
+        letter-spacing: 0.16em;
+    }
+
+    .menu-hero-panel .game-title {
+        font-size: 17px;
+    }
+
+    .menu-hero-panel .account-bar {
+        top: 59px;
+        left: 10px;
+    }
+
+    .menu-hero-panel .account-chip {
+        padding: 4px 10px;
+        font-size: 10px;
+    }
+
+    .menu-hero-panel .subtitle,
+    .menu-hero-panel .controls-mini,
+    .hero-showcase-strip {
+        display: none !important;
+    }
+
+    .menu-hero-panel .menu-utility-grid {
+        top: 8px;
+        right: 10px;
+        gap: 5px;
+    }
+
+    .menu-hero-panel .btn-util {
+        min-height: 36px;
+        padding: 5px 9px;
+        border-radius: 10px;
+        gap: 5px;
+    }
+
+    .menu-hero-panel .util-icon {
+        width: 15px;
+        height: 15px;
+    }
+
+    .menu-hero-panel .util-copy strong {
+        font-size: 10.5px;
+    }
+
+    .menu-hero-panel .menu-featured-grid {
+        right: 10px;
+        bottom: 98px;
+        width: min(268px, 38vw);
+        gap: 6px;
+    }
+
+    .menu-hero-panel .btn-featured {
+        min-height: 48px;
+        padding: 7px 9px;
+        border-radius: 13px;
+        gap: 7px;
+    }
+
+    .menu-hero-panel .feat-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+    }
+
+    .menu-hero-panel .feat-icon svg {
+        width: 15px;
+        height: 15px;
+    }
+
+    .menu-hero-panel .feat-copy strong {
+        font-size: 12px;
+    }
+
+    .menu-hero-panel .feat-copy small {
+        display: none;
+    }
+
+    .menu-hero-panel .btn-hero-cta {
+        right: 10px;
+        bottom: 34px;
+        width: min(268px, 38vw);
+        min-height: 56px;
+        padding: 8px 14px;
+        border-radius: 15px;
+        gap: 9px;
+    }
+
+    .menu-hero-panel .cta-icon {
+        width: 22px;
+        height: 22px;
+    }
+
+    .menu-hero-panel .cta-copy strong {
+        font-size: 16px;
+    }
+
+    .menu-hero-panel .cta-copy small {
+        font-size: 8.5px;
+    }
+
+    .menu-hero-panel .legend-strip {
+        left: 10px;
+        bottom: 8px;
+        padding: 4px 7px;
+        gap: 4px;
+    }
+
+    .menu-hero-panel .legend-chip {
+        font-size: 8.5px;
+        padding: 2px 6px;
+    }
+
+    .menu-hero-panel .credits-line {
+        right: 10px;
+        bottom: 8px;
+        padding: 3px 9px;
+        font-size: 8.5px;
+    }
+
+    .drifter-astro-1 { top: 18%; right: 34%; width: 52px; }
+    .drifter-astro-2 { top: 54%; left: 10%; right: auto; width: 48px; }
+    .drifter-astro-3 { bottom: 20%; left: 30%; width: 46px; }
+    .drifter-astro-4 { top: 28%; left: 14%; width: 46px; }
+    .drifter-plat-1,
+    .drifter-plat-2 {
+        display: none;
+    }
+    .drifter-crystal {
+        width: 24px;
+        height: 24px;
+        font-size: 11px;
+    }
+}
+
+/* Also ensure compact modals (Mode Select, Settings, etc.) fit without overflowing short horizontal screens */
+@media (orientation: landscape) and (max-height: 520px) {
+    .panel:not(.menu-hero-panel) {
+        padding: 16px 20px;
+        max-height: 94dvh;
+        overflow-y: auto;
+    }
+    .mode-grid {
+        gap: 8px;
+    }
+    .mode-card {
+        padding: 10px 12px;
+    }
+}

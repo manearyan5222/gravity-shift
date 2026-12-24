@@ -301,6 +301,7 @@ export class GameManager {
             onDeleteAccount: async () => this._handleDeleteAccount(),
             onOpenMultiplayer: async () => this._openMultiplayerScreen(),
             onMpQuickMatch: async (trackMode = 'BASIC') => this._mpQuickMatch(trackMode),
+            onMpOfflineGhost: (trackMode = 'BASIC') => this._startOfflineGhostRace(trackMode),
             onMpHostRoom: async (trackMode = 'SPEEDWAY') => this._mpHostRoom(trackMode),
             onMpJoinRoom: async (code) => this._mpJoinRoom(code),
             onMpRefresh: async () => this._mpRefreshRooms(),
@@ -310,17 +311,18 @@ export class GameManager {
             },
             onMpStartRace: () => this.multiplayer.startRace(),
             onMpLeaveRoom: () => {
+                this.offlineGhostRace = null;
                 this.multiplayer.leaveRoom();
                 this.ui.renderMultiplayerLobby(null, null);
                 this._mpRefreshRooms();
             },
             onMpBack: () => {
+                this.offlineGhostRace = null;
                 if (this.multiplayer.room) {
                     this.multiplayer.leaveRoom();
                     this.ui.renderMultiplayerLobby(null, null);
                 }
                 this.state = 'MENU';
-        this.audio.setIntensity('MENU');
                 this.audio.setIntensity('MENU');
                 this.ui.showScreen('modeSelect');
             },
@@ -976,6 +978,7 @@ export class GameManager {
 
     async _createPhonePairingSession() {
         try {
+            this.phoneController.setBaseUrl(this.account.baseUrl);
             this.ui.setPhonePairStatus(false, 'Generating secure QR & pairing session...');
             const data = await this.phoneController.createPairingSession();
             this.ui.renderPhonePairing(data);
@@ -1002,18 +1005,194 @@ export class GameManager {
 
     async _openMultiplayerScreen() {
         this.audio.unlock();
-        if (!this.account.isSignedIn()) {
-            this.authReturnTarget = 'multiplayer';
-            this.ui.setAuthTab('login');
-            this.ui.showAuthAlert('Sign in or create an explorer account to join 4-player online races.', 'info');
-            this.ui.showScreen('auth');
-            return;
-        }
+        this.offlineGhostRace = null;
         this.state = 'MP_LOBBY';
         this.ui.showMpAlert('');
         this.ui.renderMultiplayerLobby(this.multiplayer.room, this.multiplayer.youUserId);
         this.ui.showScreen('multiplayer');
+
+        if (!this.account._hasRemoteEndpoint()) {
+            this.ui.showMpAlert(
+                'No online server connected on this host. Click "Solo vs Ghost Bot (Offline)" to race immediately, or enter your PC server URL (http://<LAN-IP>:8080) in Settings for 2–4 player online races.',
+                'info'
+            );
+            this.ui.renderPublicRooms([]);
+            return;
+        }
+        if (!this.account.isSignedIn() || this.account.offlineMode) {
+            this.ui.showMpAlert(
+                'You are playing as a Local/Guest Pilot. Click "Solo vs Ghost Bot (Offline)" to race now, or sign in with an Online Account for live 2–4 player rooms.',
+                'info'
+            );
+            this.ui.renderPublicRooms([]);
+            return;
+        }
         await this._mpRefreshRooms();
+    }
+
+    _startOfflineGhostRace(trackMode = 'BASIC') {
+        this.audio.unlock();
+        const mode = trackMode === 'INFINITY' || trackMode === 'SPEEDWAY' ? trackMode : 'BASIC';
+        const isFin = mode !== 'INFINITY';
+        const seed = Math.floor(Math.random() * 1000000) + 1;
+        const myName = (this.player.customization?.name || 'You').slice(0, 14);
+        const course = this.levelManager.loadMultiplayerCourse(0, mode, seed);
+        const routePts = Array.isArray(course.route) && course.route.length > 0
+            ? course.route.map((p) => new THREE.Vector3(...p))
+            : [];
+        const startPos = new THREE.Vector3(...course.spawn);
+        if (course.goal && course.goal.pos) {
+            routePts.push(new THREE.Vector3(...course.goal.pos));
+        }
+
+        const botSpeed = mode === 'SPEEDWAY' ? 6.9 : 5.8;
+        this.offlineGhostRace = {
+            mode,
+            isFinite: isFin,
+            startPos,
+            routePts,
+            botPos: startPos.clone().add(new THREE.Vector3(1.8, 0, 0)),
+            botIdx: 0,
+            botSpeed,
+            botDistance: 0,
+            botProgress: 0,
+            botFinished: false,
+            botFinishTimeMs: null,
+            playerProgress: 0,
+            playerDistance: 0,
+            countdownTimer: 3.0,
+            lastTick: 4,
+            myName,
+            youId: -1,
+            botId: -2,
+        };
+
+        this.particles.clear();
+        this.remotePlayers.clear();
+        this.environment.setPlayableBounds(isFin ? this.levelManager.bounds : null);
+        this.checkpointManager.load(
+            course.spawn,
+            course.initialGravity,
+            isFin ? (course.checkpoints || []) : [],
+            isFin ? (course.goal || null) : null
+        );
+        this.player.spawn(startPos, course.initialGravity, this.levelManager.getNextRouteTarget());
+        this.lastSafePos = startPos.clone();
+        this.lastSafeGravity = course.initialGravity;
+        this.cameraController.reset(this.player, true);
+
+        this.levelElapsed = 0;
+        this.deaths = 0;
+        this.deathTimer = 0;
+        this.endlessDistance = 0;
+        this.endlessCoins = 0;
+        this.lastZoneType = null;
+        this._clearInputs();
+
+        this.state = 'RACE_COUNTDOWN';
+        this.ui.setLevelInfo({
+            ...course,
+            name: `${course.name} • Offline Ghost Bot`,
+        });
+        this.ui.showScreen('hud');
+        this.touchControls.updateVisibility(true);
+        this.touchControls.setActiveGravity(course.initialGravity);
+        this._syncOfflineGhostHud();
+    }
+
+    _syncOfflineGhostHud() {
+        const race = this.offlineGhostRace;
+        if (!race) return;
+        const players = [
+            {
+                userId: race.youId,
+                username: race.myName,
+                explorerName: race.myName,
+                suitColor: this.player.customization?.suitColor || '#e2e8f0',
+                visorFinish: this.player.customization?.visorFinish || 'CYAN_CHROME',
+                trimColor: this.player.customization?.trimColor || '#38bdf8',
+                pos: [this.player.position.x, this.player.position.y, this.player.position.z],
+                quat: [0, 0, 0, 1],
+                gravity: this.player.gravity.directionId,
+                progress: race.playerProgress,
+                distance: race.playerDistance,
+                finished: false,
+                eliminated: false,
+                respawning: this.state === 'DEAD',
+                forfeited: false,
+                connected: true,
+            },
+            {
+                userId: race.botId,
+                username: 'GHOST BOT',
+                explorerName: 'GHOST BOT',
+                suitColor: '#c084fc',
+                visorFinish: 'AMETHYST_PRISM',
+                trimColor: '#f472b6',
+                pos: [race.botPos.x, race.botPos.y, race.botPos.z],
+                quat: [0, 0, 0, 1],
+                gravity: 'DOWN',
+                progress: race.botProgress,
+                distance: race.botDistance,
+                finished: race.botFinished,
+                finishTimeMs: race.botFinishTimeMs,
+                eliminated: false,
+                respawning: false,
+                forfeited: false,
+                connected: true,
+            },
+        ].sort((a, b) => (race.isFinite ? b.progress - a.progress : b.distance - a.distance));
+        this.remotePlayers.syncPlayers(players, race.youId, race.isFinite);
+        this.ui.updateMultiplayerHUD(players, race.youId, race.isFinite);
+    }
+
+    _finishOfflineGhostRace(playerWon, reason) {
+        const race = this.offlineGhostRace;
+        if (!race) return;
+        const pMs = Math.max(100, Math.round(this.levelElapsed * 1000));
+        const bMs = race.botFinishTimeMs || Math.max(pMs + 800, Math.round(this.levelElapsed * 1000 + 1200));
+        const entries = [
+            {
+                userId: race.youId,
+                username: race.myName,
+                explorerName: race.myName,
+                finished: race.isFinite && playerWon,
+                finishTimeMs: race.isFinite && playerWon ? pMs : null,
+                progress: Math.round(race.playerProgress),
+                distance: race.playerDistance,
+                rank: playerWon ? 1 : 2,
+            },
+            {
+                userId: race.botId,
+                username: 'GHOST BOT (OFFLINE)',
+                explorerName: 'GHOST BOT (OFFLINE)',
+                finished: race.isFinite && race.botFinished,
+                finishTimeMs: race.isFinite && race.botFinished ? bMs : null,
+                progress: Math.round(race.botProgress),
+                distance: race.botDistance,
+                rank: playerWon ? 2 : 1,
+            },
+        ].sort((a, b) => a.rank - b.rank);
+
+        this.state = 'COMPLETE';
+        this._clearInputs();
+        this.exitPointerLock();
+        this.touchControls.updateVisibility(false);
+        this.ui.setPointerLockHint(false, false);
+        this.ui.showMultiplayerCountdown(null);
+        this.remotePlayers.clear();
+        if (playerWon) this.audio.playLevelComplete();
+        this.audio.setIntensity('VICTORY');
+
+        const room = {
+            code: 'LOCAL',
+            trackName: `${race.mode} • Offline Practice vs Ghost Bot`,
+            isFinite: race.isFinite,
+            winnerUserId: playerWon ? race.youId : race.botId,
+            players: entries,
+        };
+        this.offlineGhostRace = null;
+        this.ui.showMultiplayerResults({ room, youUserId: race.youId, reason });
     }
 
     async _mpRefreshRooms() {
@@ -1646,6 +1825,7 @@ export class GameManager {
     }
 
     returnToMainMenu() {
+        this.offlineGhostRace = null;
         if (this.multiplayer.room) {
             this.multiplayer.leaveRoom();
         }
@@ -1727,7 +1907,7 @@ export class GameManager {
         this.lastDeathReason = reason;
         this._clearInputs();
 
-        if (this.levelManager.isMultiplayer) {
+        if (this.levelManager.isMultiplayer && !this.offlineGhostRace) {
             this.multiplayer.sendPlayerDied(reason);
         }
 
@@ -1741,6 +1921,10 @@ export class GameManager {
     }
 
     _endEndlessRun() {
+        if (this.offlineGhostRace) {
+            this._finishOfflineGhostRace(false, 'PLAYER_ELIMINATED');
+            return;
+        }
         this.state = 'COMPLETE';
         this._clearInputs();
         this.exitPointerLock();
@@ -1781,7 +1965,7 @@ export class GameManager {
         );
         this.touchControls?.setActiveGravity(targetGrav);
         this.cameraController.reset(this.player, true);
-        if (this.levelManager.isMultiplayer && !this.levelManager.isEndless) {
+        if (this.levelManager.isMultiplayer && !this.levelManager.isEndless && !this.offlineGhostRace) {
             if (!this._mpQuat) this._mpQuat = new THREE.Quaternion();
             this.player.visualRoot.getWorldQuaternion(this._mpQuat);
             this.multiplayer.sendPlayerState({
@@ -1858,6 +2042,24 @@ export class GameManager {
         }
 
         if (this.state === 'RACE_COUNTDOWN') {
+            if (this.offlineGhostRace) {
+                const race = this.offlineGhostRace;
+                race.countdownTimer -= dt;
+                const sec = Math.max(0, Math.ceil(race.countdownTimer));
+                if (sec < race.lastTick) {
+                    race.lastTick = sec;
+                    if (sec > 0) {
+                        this.audio.playCountdownTick(false);
+                        this.ui.showMultiplayerCountdown(sec);
+                    } else {
+                        this.audio.playCountdownTick(true);
+                        this.ui.showMultiplayerCountdown('GO!');
+                        this.state = 'PLAYING';
+                        this.audio.setIntensity('ACTIVE');
+                        setTimeout(() => this.ui.showMultiplayerCountdown(null), 650);
+                    }
+                }
+            }
             this.levelManager.update(dt, this.totalElapsed, 'DOWN');
             this.remotePlayers.update(dt);
             this.cameraController.update(
@@ -1983,7 +2185,9 @@ export class GameManager {
                             this.ui.showBanner('CHECKPOINT REACHED', '#2dd4bf', 1.3);
                         },
                         () => {
-                            if (this.levelManager.isMultiplayer) {
+                            if (this.offlineGhostRace) {
+                                this._finishOfflineGhostRace(true, 'YOU_FINISHED_FIRST');
+                            } else if (this.levelManager.isMultiplayer) {
                                 // Authoritative server determines winner after validating checkpoint gates + finish
                                 if (!this._mpQuat) this._mpQuat = new THREE.Quaternion();
                                 this.player.visualRoot.getWorldQuaternion(this._mpQuat);
@@ -2015,7 +2219,42 @@ export class GameManager {
                     this.ui.updatePuzzleHUD(null);
                 }
 
-                if (this.levelManager.isMultiplayer) {
+                if (this.offlineGhostRace) {
+                    const race = this.offlineGhostRace;
+                    if (!race.isFinite) {
+                        race.botPos.z -= race.botSpeed * dt;
+                        race.botPos.x = 1.6 * Math.sin(this.totalElapsed * 1.1);
+                        race.botDistance = Math.max(0, Math.round((race.startPos.z - race.botPos.z) * 10) / 10);
+                        race.playerDistance = Math.max(0, Math.round((race.startPos.z - this.player.position.z) * 10) / 10);
+                    } else if (race.routePts.length > 0 && !race.botFinished) {
+                        const target = race.routePts[race.botIdx];
+                        const toT = target.clone().sub(race.botPos);
+                        const d = toT.length();
+                        const step = race.botSpeed * dt;
+                        if (d <= step + 0.15) {
+                            race.botPos.copy(target);
+                            if (race.botIdx < race.routePts.length - 1) {
+                                race.botIdx += 1;
+                            } else {
+                                race.botFinished = true;
+                                race.botFinishTimeMs = Math.max(100, Math.round(this.levelElapsed * 1000));
+                                race.botProgress = 100;
+                                this._finishOfflineGhostRace(false, 'GHOST_BOT_FINISHED_FIRST');
+                            }
+                        } else if (d > 0.001) {
+                            race.botPos.addScaledVector(toT.divideScalar(d), step);
+                        }
+                        if (this.offlineGhostRace && !race.botFinished) {
+                            race.botProgress = Math.min(99, Math.round(((race.botIdx + 0.4) / race.routePts.length) * 100));
+                            const totalZ = Math.max(10, race.startPos.z - race.routePts[race.routePts.length - 1].z);
+                            race.playerProgress = Math.max(0, Math.min(99, Math.round(((race.startPos.z - this.player.position.z) / totalZ) * 100)));
+                        }
+                    }
+                    if (this.offlineGhostRace) {
+                        this._syncOfflineGhostHud();
+                        this.remotePlayers.update(dt);
+                    }
+                } else if (this.levelManager.isMultiplayer) {
                     this.remotePlayers.update(dt);
                     if (!this._mpQuat) this._mpQuat = new THREE.Quaternion();
                     this.player.visualRoot.getWorldQuaternion(this._mpQuat);

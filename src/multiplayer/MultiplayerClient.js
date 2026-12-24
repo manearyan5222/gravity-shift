@@ -13,8 +13,31 @@ export class MultiplayerClient {
         this.lastSendTime = 0;
     }
 
+    _hasRemoteEndpoint() {
+        if (this.accountClient && typeof this.accountClient._hasRemoteEndpoint === 'function') {
+            return this.accountClient._hasRemoteEndpoint();
+        }
+        const host = (window.location.hostname || '').toLowerCase();
+        return !(
+            window.location.protocol === 'file:'
+            || host === 'gravityshift.local'
+            || host.endsWith('.itch.zone')
+            || host.endsWith('.itch.io')
+            || host.endsWith('.github.io')
+            || host.endsWith('.netlify.app')
+            || host.endsWith('.pages.dev')
+        );
+    }
+
     async _api(path, options = {}) {
         const base = this.accountClient ? this.accountClient.baseUrl : '';
+        if (!this._hasRemoteEndpoint()) {
+            const err = new Error(
+                'Online multiplayer server is not connected on this host. Play Offline Ghost Rival right below, or set your Server URL in Settings.'
+            );
+            err.offlineHost = true;
+            throw err;
+        }
         const headers = this.accountClient
             ? this.accountClient.getAuthHeaders()
             : { 'Content-Type': 'application/json', 'X-Requested-With': 'gravity-shift-client' };
@@ -29,7 +52,9 @@ export class MultiplayerClient {
                 ...options,
             });
         } catch {
-            throw new Error('Network error contacting multiplayer server.');
+            throw new Error(
+                `Cannot reach multiplayer server (${base || window.location.origin}). Make sure "python serve.py" is running and both devices are on the same Wi-Fi.`
+            );
         }
         let data = {};
         try {
@@ -38,6 +63,12 @@ export class MultiplayerClient {
             data = {};
         }
         if (!res.ok) {
+            if (res.status === 401) {
+                throw new Error('Please sign in with an online account (not Offline Local Pilot) to join online races.');
+            }
+            if (res.status === 404 || res.status === 405 || res.status === 403) {
+                throw new Error(data.detail || 'Online server endpoint unavailable here. Use Offline Ghost Rival below or set your Server URL in Settings.');
+            }
             throw new Error(data.detail || `Multiplayer error (${res.status})`);
         }
         return data;

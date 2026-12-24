@@ -209,9 +209,9 @@ el.formManual.addEventListener('submit', async (e) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ code: rawCode }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-            throw new Error(data.detail || 'Could not pair with that code.');
+            throw new Error(data.detail || `Could not pair with that code (${res.status}).`);
         }
         code = data.code;
         pairingToken = data.pairingToken;
@@ -337,10 +337,14 @@ el.btnShift.addEventListener('pointerdown', (e) => {
 el.btnShift.addEventListener('pointerup', () => el.btnShift.classList.remove('pressed'));
 
 document.querySelectorAll('.grav-pad-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    const fire = (e) => {
+        e.preventDefault();
+        btn.classList.add('active');
         buzz(14);
         sendPayload({ gravityDir: btn.dataset.gdir });
-    });
+        setTimeout(() => btn.classList.remove('active'), 110);
+    };
+    btn.addEventListener('pointerdown', fire);
 });
 
 el.btnView.addEventListener('click', () => {

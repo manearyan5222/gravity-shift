@@ -9,7 +9,7 @@ if ENV_PATH.exists():
     load_dotenv(ENV_PATH, override=False)
 
 APP_ENV = os.getenv('APP_ENV', 'development').strip().lower()
-GS_HOST = os.getenv('GS_HOST', '127.0.0.1').strip()
+GS_HOST = os.getenv('GS_HOST', '0.0.0.0').strip()
 GS_PORT = int(os.getenv('GS_PORT', '8080'))
 
 _raw_db = os.getenv('GS_DB_PATH', './data/gravity_shift.db').strip()

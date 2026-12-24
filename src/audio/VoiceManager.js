@@ -1,14 +1,14 @@
 /**
- * Original procedural sci-fi helmet-radio character voice synthesizer.
- * Generates short formant-filtered vocal contours with radio squelch chirps,
- * strict per-event cooldowns, variation pools, and zero-overlap gating.
+ * "NOVA" — Original crystalline harmonic orbital companion voice synthesizer.
+ * Replaces harsh sawtooth formant buzzing with warm glass-bell/choir tonal phrases,
+ * subtle airy breath puffs, directional pitch contours, gentle vibrato, and space echo.
  */
 export class VoiceManager {
     constructor(audioManager) {
         this.audio = audioManager;
         this.voiceGain = null;
 
-        this.volume = this._loadNumber('gs_voice_vol', 0.8);
+        this.volume = this._loadNumber('gs_voice_vol', 0.78);
         this.muted = this._loadBool('gs_voice_mute', false);
 
         this.lastAnyVoiceMs = 0;
@@ -55,7 +55,7 @@ export class VoiceManager {
     }
 
     _effectiveGain() {
-        return this.muted ? 0 : this.volume * 1.15;
+        return this.muted ? 0 : this.volume * 0.92;
     }
 
     setVolume(val) {
@@ -74,7 +74,7 @@ export class VoiceManager {
         }
     }
 
-    _canSpeak(tag, lastTagMs, tagCooldownMs, minGlobalGapMs = 680) {
+    _canSpeak(tag, lastTagMs, tagCooldownMs, minGlobalGapMs = 620) {
         if (this.muted || this.volume <= 0.01) return false;
         const nowMs = performance.now();
         if (nowMs - this.lastAnyVoiceMs < minGlobalGapMs) return false;
@@ -86,139 +86,171 @@ export class VoiceManager {
     }
 
     /**
-     * Synthesizes a short 2-formant helmet-radio vocal phrase from syllable descriptors.
-     * Syllables: [{ f0Start, f0End, f1, f2, dur, delay }]
+     * Plays a warm crystalline harmonic tone phrase (sine fundamental + gentle harmonic fifth
+     * + soft lowpass warmth + optional airy puff + echo bus send).
      */
-    _speakSyllables(syllables = []) {
+    _singPhrase(notes = [], { echo = true, breath = false } = {}) {
         const ctx = this.audio.ctx;
         if (!ctx) return;
         this.attachContext(ctx);
         if (!this.voiceGain || ctx.state !== 'running') return;
 
-        const baseT = ctx.currentTime + 0.01;
-        // Brief helmet comm click
-        this._commChirp(baseT, 1650, 0.028);
+        const baseT = ctx.currentTime + 0.008;
+        const echoBus = echo && this.audio.echoSend ? this.audio.echoSend : null;
 
-        for (const syl of syllables) {
-            const t0 = baseT + (syl.delay || 0);
-            const dur = syl.dur || 0.14;
+        for (const n of notes) {
+            const t0 = baseT + (n.delay || 0);
+            const dur = n.dur || 0.22;
+            const fStart = Math.max(90, n.from || 523.25);
+            const fEnd = Math.max(90, n.to || fStart);
+            const amp = n.amp ?? 0.24;
 
-            const src = ctx.createOscillator();
-            src.type = 'sawtooth';
-            src.frequency.setValueAtTime(syl.f0Start || 175, t0);
-            src.frequency.exponentialRampToValueAtTime(Math.max(70, syl.f0End || 195), t0 + dur);
+            // Warm smooth pure fundamental + shimmering soft upper harmonic
+            const body = ctx.createOscillator();
+            body.type = 'sine';
+            body.frequency.setValueAtTime(fStart, t0);
+            body.frequency.exponentialRampToValueAtTime(fEnd, t0 + dur * 0.82);
 
-            // Wider bandpass formants so vocal bursts cut clearly through mobile speakers
-            const f1 = ctx.createBiquadFilter();
-            f1.type = 'bandpass';
-            f1.frequency.setValueAtTime(syl.f1 || 620, t0);
-            f1.Q.setValueAtTime(2.6, t0);
+            const overtone = ctx.createOscillator();
+            overtone.type = 'triangle';
+            overtone.frequency.setValueAtTime(fStart * (n.harm || 2.0), t0);
+            overtone.frequency.exponentialRampToValueAtTime(fEnd * (n.harm || 2.0), t0 + dur * 0.82);
 
-            const f2 = ctx.createBiquadFilter();
-            f2.type = 'bandpass';
-            f2.frequency.setValueAtTime(syl.f2 || 1550, t0);
-            f2.Q.setValueAtTime(3.2, t0);
+            // Subtle warm vibrato on longer held notes
+            let lfo = null;
+            if (dur >= 0.19) {
+                lfo = ctx.createOscillator();
+                const lfoGain = ctx.createGain();
+                lfo.frequency.setValueAtTime(5.4, t0);
+                lfoGain.gain.setValueAtTime(fStart * 0.012, t0);
+                lfo.connect(lfoGain);
+                lfoGain.connect(body.frequency);
+                lfo.start(t0);
+                lfo.stop(t0 + dur + 0.04);
+            }
 
-            // Warm direct vocal core mix
-            const coreMix = ctx.createGain();
-            coreMix.gain.setValueAtTime(0.24, t0);
+            const overGain = ctx.createGain();
+            overGain.gain.setValueAtTime(n.harmMix ?? 0.14, t0);
 
-            // Helmet radio highpass shelf
-            const radioHP = ctx.createBiquadFilter();
-            radioHP.type = 'highpass';
-            radioHP.frequency.setValueAtTime(240, t0);
+            const warmth = ctx.createBiquadFilter();
+            warmth.type = 'lowpass';
+            warmth.frequency.setValueAtTime(2250, t0);
+            warmth.frequency.exponentialRampToValueAtTime(980, t0 + dur);
+            warmth.Q.setValueAtTime(0.9, t0);
 
             const env = ctx.createGain();
-            env.gain.setValueAtTime(0.001, t0);
-            env.gain.linearRampToValueAtTime(0.55, t0 + 0.02);
-            env.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+            env.gain.setValueAtTime(0.0001, t0);
+            env.gain.linearRampToValueAtTime(amp, t0 + Math.min(0.028, dur * 0.22));
+            env.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
 
-            src.connect(f1);
-            src.connect(f2);
-            src.connect(coreMix);
-            f1.connect(radioHP);
-            f2.connect(radioHP);
-            coreMix.connect(radioHP);
-            radioHP.connect(env);
+            body.connect(warmth);
+            overtone.connect(overGain);
+            overGain.connect(warmth);
+            warmth.connect(env);
             env.connect(this.voiceGain);
+            if (echoBus) env.connect(echoBus);
 
-            src.start(t0);
-            src.stop(t0 + dur + 0.02);
+            body.start(t0);
+            overtone.start(t0);
+            body.stop(t0 + dur + 0.03);
+            overtone.stop(t0 + dur + 0.03);
+        }
+
+        if (breath && this.audio.noiseBuffer) {
+            const ns = ctx.createBufferSource();
+            ns.buffer = this.audio.noiseBuffer;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(1650, baseT);
+            bp.Q.setValueAtTime(1.4, baseT);
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(0.0001, baseT);
+            ng.gain.linearRampToValueAtTime(0.055, baseT + 0.02);
+            ng.gain.exponentialRampToValueAtTime(0.0001, baseT + 0.14);
+            ns.connect(bp);
+            bp.connect(ng);
+            ng.connect(this.voiceGain);
+            ns.start(baseT);
+            ns.stop(baseT + 0.16);
         }
     }
 
-    _commChirp(time, freq, dur) {
-        const ctx = this.audio.ctx;
-        if (!ctx || !this.voiceGain) return;
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, time);
-        g.gain.setValueAtTime(0.06, time);
-        g.gain.exponentialRampToValueAtTime(0.001, time + dur);
-        osc.connect(g);
-        g.connect(this.voiceGain);
-        osc.start(time);
-        osc.stop(time + dur + 0.01);
-    }
-
     playJump() {
-        if (!this._canSpeak('JUMP', this.lastJumpMs, 1150, 520)) return;
+        if (!this._canSpeak('JUMP', this.lastJumpMs, 980, 480)) return;
         this.lastJumpMs = performance.now();
+        // Playful crystalline lift pip-chimes (D Dorian friendly!)
         const variants = [
-            [{ f0Start: 165, f0End: 245, f1: 580, f2: 1450, dur: 0.11, delay: 0.02 }],
-            [{ f0Start: 180, f0End: 270, f1: 720, f2: 1750, dur: 0.10, delay: 0.02 }],
+            [{ from: 587.33, to: 880.0, dur: 0.16, amp: 0.18, harm: 1.5, harmMix: 0.16 }],
+            [{ from: 659.25, to: 987.77, dur: 0.15, amp: 0.18, harm: 2.0, harmMix: 0.12 }],
             [
-                { f0Start: 155, f0End: 195, f1: 520, f2: 1350, dur: 0.08, delay: 0.02 },
-                { f0Start: 205, f0End: 275, f1: 690, f2: 1820, dur: 0.09, delay: 0.11 },
+                { from: 523.25, to: 587.33, dur: 0.09, amp: 0.14, harm: 2.0, harmMix: 0.1 },
+                { from: 698.46, to: 1046.5, dur: 0.15, delay: 0.075, amp: 0.17, harm: 1.5, harmMix: 0.14 },
             ],
         ];
-        const pick = variants[this.playCount % variants.length];
-        this._speakSyllables(pick);
+        this._singPhrase(variants[this.playCount % variants.length], { echo: true, breath: true });
     }
 
     playGravityShift(directionId = 'UP') {
-        if (!this._canSpeak(`SHIFT_${directionId}`, this.lastShiftMs, 1050, 620)) return;
+        if (!this._canSpeak(`SHIFT_${directionId}`, this.lastShiftMs, 900, 520)) return;
         this.lastShiftMs = performance.now();
-        const isUp = directionId === 'UP' || directionId === 'FORWARD';
-        const base = isUp ? 190 : 148;
-        const variants = [
-            [
-                { f0Start: base, f0End: base * 1.12, f1: 620, f2: 1650, dur: 0.09, delay: 0.02 },
-                { f0Start: base * 1.18, f0End: isUp ? base * 1.48 : base * 0.9, f1: isUp ? 480 : 760, f2: isUp ? 2050 : 1220, dur: 0.14, delay: 0.12 },
+        // Distinct musical contour per gravity axis!
+        const contours = {
+            UP: [
+                { from: 440.0, to: 659.25, dur: 0.16, amp: 0.17, harm: 1.5, harmMix: 0.15 },
+                { from: 659.25, to: 880.0, dur: 0.24, delay: 0.11, amp: 0.19, harm: 2.0, harmMix: 0.14 },
             ],
-            [
-                { f0Start: base * 1.05, f0End: isUp ? base * 1.42 : base * 0.88, f1: 660, f2: 1720, dur: 0.17, delay: 0.02 },
+            DOWN: [
+                { from: 659.25, to: 440.0, dur: 0.18, amp: 0.17, harm: 1.5, harmMix: 0.13 },
+                { from: 440.0, to: 293.66, dur: 0.24, delay: 0.12, amp: 0.2, harm: 2.0, harmMix: 0.1 },
             ],
-        ];
-        this._speakSyllables(variants[this.playCount % variants.length]);
+            LEFT: [
+                { from: 587.33, to: 523.25, dur: 0.14, amp: 0.16, harm: 1.5, harmMix: 0.14 },
+                { from: 698.46, to: 587.33, dur: 0.2, delay: 0.09, amp: 0.17, harm: 2.0, harmMix: 0.12 },
+            ],
+            RIGHT: [
+                { from: 523.25, to: 587.33, dur: 0.14, amp: 0.16, harm: 1.5, harmMix: 0.14 },
+                { from: 587.33, to: 783.99, dur: 0.2, delay: 0.09, amp: 0.17, harm: 2.0, harmMix: 0.12 },
+            ],
+            FORWARD: [
+                { from: 392.0, to: 783.99, dur: 0.22, amp: 0.18, harm: 1.5, harmMix: 0.18 },
+            ],
+            BACKWARD: [
+                { from: 698.46, to: 349.23, dur: 0.24, amp: 0.18, harm: 1.5, harmMix: 0.15 },
+            ],
+        };
+        this._singPhrase(contours[directionId] || contours.UP, { echo: true, breath: true });
     }
 
     playCheckpoint() {
-        if (!this._canSpeak('CHECKPOINT', this.lastCheckpointMs, 2000, 650)) return;
+        if (!this._canSpeak('CHECKPOINT', this.lastCheckpointMs, 1800, 560)) return;
         this.lastCheckpointMs = performance.now();
-        this._speakSyllables([
-            { f0Start: 175, f0End: 215, f1: 560, f2: 1580, dur: 0.10, delay: 0.02 },
-            { f0Start: 225, f0End: 265, f1: 720, f2: 1920, dur: 0.14, delay: 0.14 },
-        ]);
+        // Warm luminous sanctuary call (Dmaj9 shimmer)
+        this._singPhrase([
+            { from: 587.33, to: 587.33, dur: 0.2, amp: 0.18, harm: 1.5, harmMix: 0.18 },
+            { from: 880.0, to: 880.0, dur: 0.22, delay: 0.11, amp: 0.19, harm: 2.0, harmMix: 0.14 },
+            { from: 1174.66, to: 1174.66, dur: 0.34, delay: 0.23, amp: 0.18, harm: 1.5, harmMix: 0.12 },
+        ], { echo: true });
     }
 
     playRespawn() {
-        if (!this._canSpeak('RESPAWN', this.lastRespawnMs, 2200, 650)) return;
+        if (!this._canSpeak('RESPAWN', this.lastRespawnMs, 1800, 560)) return;
         this.lastRespawnMs = performance.now();
-        this._speakSyllables([
-            { f0Start: 185, f0End: 135, f1: 680, f2: 1350, dur: 0.15, delay: 0.02 },
-            { f0Start: 160, f0End: 195, f1: 600, f2: 1620, dur: 0.12, delay: 0.19 },
-        ]);
+        // Soft comforting recalibration chime
+        this._singPhrase([
+            { from: 440.0, to: 329.63, dur: 0.24, amp: 0.17, harm: 2.0, harmMix: 0.08 },
+            { from: 392.0, to: 440.0, dur: 0.26, delay: 0.2, amp: 0.18, harm: 1.5, harmMix: 0.12 },
+        ], { echo: true });
     }
 
     playVictory() {
-        if (!this._canSpeak('VICTORY', this.lastVictoryMs, 2500, 500)) return;
+        if (!this._canSpeak('VICTORY', this.lastVictoryMs, 2200, 480)) return;
         this.lastVictoryMs = performance.now();
-        this._speakSyllables([
-            { f0Start: 185, f0End: 220, f1: 700, f2: 1820, dur: 0.11, delay: 0.02 },
-            { f0Start: 225, f0End: 265, f1: 760, f2: 2050, dur: 0.11, delay: 0.15 },
-            { f0Start: 265, f0End: 310, f1: 640, f2: 2150, dur: 0.22, delay: 0.28 },
-        ]);
+        // Euphoric celestial rising fanfare
+        this._singPhrase([
+            { from: 587.33, to: 587.33, dur: 0.22, amp: 0.18, harm: 1.5, harmMix: 0.16 },
+            { from: 698.46, to: 698.46, dur: 0.22, delay: 0.11, amp: 0.18, harm: 1.5, harmMix: 0.16 },
+            { from: 880.0, to: 880.0, dur: 0.24, delay: 0.22, amp: 0.2, harm: 2.0, harmMix: 0.16 },
+            { from: 1174.66, to: 1318.51, dur: 0.5, delay: 0.34, amp: 0.22, harm: 1.5, harmMix: 0.18 },
+        ], { echo: true, breath: true });
     }
 }

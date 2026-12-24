@@ -30,6 +30,23 @@ export class PhoneControllerHost {
         this.baseUrl = String(url || '').replace(/\/$/, '');
     }
 
+    _hasServerEndpoint() {
+        if (this.baseUrl) return true;
+        const host = (window.location.hostname || '').toLowerCase();
+        if (
+            window.location.protocol === 'file:'
+            || host === 'gravityshift.local'
+            || host.endsWith('.itch.zone')
+            || host.endsWith('.itch.io')
+            || host.endsWith('.github.io')
+            || host.endsWith('.netlify.app')
+            || host.endsWith('.pages.dev')
+        ) {
+            return false;
+        }
+        return true;
+    }
+
     _wsOrigin() {
         const origin = this.baseUrl || window.location.origin;
         return origin.replace(/^http/i, 'ws');
@@ -37,15 +54,40 @@ export class PhoneControllerHost {
 
     async createPairingSession() {
         this.closeSession();
-        const res = await fetch(`${this.baseUrl}/api/controller/pair`, {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}',
-        });
-        const data = await res.json();
+        if (!this._hasServerEndpoint()) {
+            throw new Error(
+                'Phone Controller needs the Gravity Shift server (run "python serve.py" on PC). On APK or itch.io, set your PC URL (http://<LAN-IP>:8080) in Settings.'
+            );
+        }
+        let res;
+        try {
+            res = await fetch(`${this.baseUrl}/api/controller/pair`, {
+                method: 'POST',
+                credentials: this.baseUrl ? 'include' : 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'gravity-shift-client',
+                },
+                body: '{}',
+            });
+        } catch {
+            throw new Error(
+                `Cannot reach pairing server (${this.baseUrl || window.location.origin}). Start "python serve.py" on your PC and check Wi-Fi.`
+            );
+        }
+        let data = {};
+        try {
+            data = await res.json();
+        } catch {
+            data = {};
+        }
         if (!res.ok) {
-            throw new Error(data.detail || 'Could not create phone pairing session.');
+            if (res.status === 404 || res.status === 405 || res.status === 403) {
+                throw new Error(
+                    data.detail || 'Pairing API unavailable on this host. Run "python serve.py" on PC and enter its http://<LAN-IP>:8080 URL in Settings.'
+                );
+            }
+            throw new Error(data.detail || `Could not create phone pairing session (${res.status}).`);
         }
         this.session = data;
         this.phoneConnected = false;
@@ -56,7 +98,16 @@ export class PhoneControllerHost {
     _openHostWs() {
         if (!this.session) return;
         const url = `${this._wsOrigin()}/ws/controller-host/${encodeURIComponent(this.session.code)}?hostSecret=${encodeURIComponent(this.session.hostSecret)}`;
-        this.ws = new WebSocket(url);
+        try {
+            this.ws = new WebSocket(url);
+        } catch {
+            this.onStatusChange?.({
+                phoneConnected: false,
+                code: this.session?.code || '',
+                error: 'Could not open pairing WebSocket.',
+            });
+            return;
+        }
 
         this.ws.onmessage = (evt) => {
             let msg;
@@ -87,6 +138,16 @@ export class PhoneControllerHost {
                 if (msg.view) this.onView?.();
                 if (msg.pause) this.onPause?.();
             }
+        };
+
+        this.ws.onerror = () => {
+            this.phoneConnected = false;
+            this._zeroInputs();
+            this.onStatusChange?.({
+                phoneConnected: false,
+                code: this.session?.code || '',
+                error: 'Pairing WebSocket connection failed. Check Wi-Fi / firewall on port 8080.',
+            });
         };
 
         this.ws.onclose = () => {
