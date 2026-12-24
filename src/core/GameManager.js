@@ -11,7 +11,7 @@ import { AudioManager } from '../audio/AudioManager.js';
 import { UIManager } from '../ui/UIManager.js';
 import { QuizManager } from '../ui/QuizManager.js';
 import { TouchControls } from '../ui/TouchControls.js';
-import { GRAVITY_DIRECTIONS } from './GravityController.js';
+import { GRAVITY_DIRECTIONS, resolveRelativeGravity } from './GravityController.js';
 import { AccountClient } from '../services/AccountClient.js';
 import { MultiplayerClient } from '../multiplayer/MultiplayerClient.js';
 import { PhoneControllerHost } from '../multiplayer/PhoneControllerHost.js';
@@ -1677,7 +1677,8 @@ export class GameManager {
     triggerManualGravity(directionId) {
         if (!GRAVITY_DIRECTIONS[directionId] || this.manualShiftCooldown > 0) return false;
         this.manualShiftCooldown = 0.06;
-        return this.applyGravityShift(directionId, this.player.getCenter());
+        const resolved = resolveRelativeGravity(this.player.gravity.directionId, directionId);
+        return this.applyGravityShift(resolved, this.player.getCenter());
     }
 
     applyGravityShift(directionId, effectPos = null) {

@@ -58,6 +58,34 @@ export const GRAVITY_DIRECTIONS = {
 };
 
 /**
+ * Resolves relative 90° gravity rotation so pressing the same direction twice rolls onto UP
+ * (and keeps rotating around that axis instead of getting stuck):
+ *   LEFT:     DOWN -> LEFT -> UP -> RIGHT -> DOWN
+ *   RIGHT:    DOWN -> RIGHT -> UP -> LEFT -> DOWN
+ *   FORWARD:  DOWN -> FORWARD -> UP -> BACKWARD -> DOWN
+ *   BACKWARD: DOWN -> BACKWARD -> UP -> FORWARD -> DOWN
+ *   UP:       Flips 180° to opposite face (DOWN<->UP, LEFT<->RIGHT, FORWARD<->BACKWARD)
+ *   DOWN:     Safe reset to floor (DOWN)
+ */
+export function resolveRelativeGravity(currentDir = 'DOWN', inputDir = 'DOWN') {
+    const cur = GRAVITY_DIRECTIONS[currentDir] ? currentDir : 'DOWN';
+    const inp = GRAVITY_DIRECTIONS[inputDir] ? inputDir : 'DOWN';
+
+    const leftCycle = { DOWN: 'LEFT', LEFT: 'UP', UP: 'RIGHT', RIGHT: 'DOWN', FORWARD: 'LEFT', BACKWARD: 'LEFT' };
+    const rightCycle = { DOWN: 'RIGHT', RIGHT: 'UP', UP: 'LEFT', LEFT: 'DOWN', FORWARD: 'RIGHT', BACKWARD: 'RIGHT' };
+    const forwardCycle = { DOWN: 'FORWARD', FORWARD: 'UP', UP: 'BACKWARD', BACKWARD: 'DOWN', LEFT: 'FORWARD', RIGHT: 'FORWARD' };
+    const backCycle = { DOWN: 'BACKWARD', BACKWARD: 'UP', UP: 'FORWARD', FORWARD: 'DOWN', LEFT: 'BACKWARD', RIGHT: 'BACKWARD' };
+    const opposite = { DOWN: 'UP', UP: 'DOWN', LEFT: 'RIGHT', RIGHT: 'LEFT', FORWARD: 'BACKWARD', BACKWARD: 'FORWARD' };
+
+    if (inp === 'LEFT') return leftCycle[cur];
+    if (inp === 'RIGHT') return rightCycle[cur];
+    if (inp === 'FORWARD') return forwardCycle[cur];
+    if (inp === 'BACKWARD') return backCycle[cur];
+    if (inp === 'UP') return opposite[cur];
+    return 'DOWN';
+}
+
+/**
  * Reusable 6-directional gravity controller.
  * Can be attached to the player, physics cubes, or any dynamic rigid entity.
  */

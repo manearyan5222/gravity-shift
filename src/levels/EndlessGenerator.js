@@ -197,16 +197,25 @@ export class EndlessGenerator {
             this._maybeAddObstacle(seg, [nextX, nextY + 1.4, centerZ], 'DOWN', diff);
         }
 
-        // Spawn Hunter Bot intermittently starting after segment 2
-        if (seg.index >= 3 && seg.index % 5 === 0) {
+        // Spawn Hunter (hazard) & Helper (safety) bots rarely, only at harder depth
+        if (seg.index >= 10 && seg.index % 12 === 0) {
             seg.bots.push(
                 new BotEntity(this.scene, {
                     type: 'HUNTER',
-                    pos: [nextX + (this._rand() < 0.5 ? -2.2 : 2.2), nextY + 2.2, centerZ],
+                    pos: [nextX + (this._rand() < 0.5 ? -2.4 : 2.4), nextY + 2.2, centerZ],
                     patrolRadius: 3.2,
-                    detectRadius: 10.5,
-                    zoneRadius: 1.65,
-                    chaseSpeed: 2.8 + diff * 0.9,
+                    detectRadius: 10.0,
+                    zoneRadius: 1.6,
+                    chaseSpeed: 2.8 + diff * 0.8,
+                })
+            );
+        } else if (seg.index >= 12 && seg.index % 15 === 0) {
+            seg.bots.push(
+                new BotEntity(this.scene, {
+                    type: 'HELPER',
+                    pos: [nextX + (this._rand() < 0.5 ? 2.0 : -2.0), nextY + 2.2, centerZ],
+                    patrolRadius: 2.0,
+                    zoneRadius: 3.1,
                 })
             );
         }

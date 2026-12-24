@@ -86,42 +86,37 @@ export class LevelManager {
         }
         this.routeIndex = 0;
 
-        // Build Hunter & Helper bots automatically if level config doesn't specify explicit bots
+        // Spawn Hunter (hazard) & Helper (safety) bots ONLY on difficult levels, rarely and well-spaced
         if (Array.isArray(config.bots) && config.bots.length > 0) {
             this.botController.load(config.bots);
         } else {
             const autoBots = [];
-            if (config.spawn) {
+            const isHardCampaign = !config.isPuzzle && !config.isMultiplayer && typeof config.id === 'number' && config.id >= 4;
+            const isMidCampaign = !config.isPuzzle && !config.isMultiplayer && config.id === 3;
+            const isHardPuzzle = Boolean(config.isPuzzle) && typeof config.num === 'number' && config.num >= 3;
+
+            if ((isHardCampaign || isHardPuzzle) && this.routeTargets.length >= 4) {
+                const helpIdx = Math.floor(this.routeTargets.length * 0.25);
+                const th = this.routeTargets[helpIdx];
                 autoBots.push({
                     type: 'HELPER',
-                    pos: [config.spawn[0] + 1.8, config.spawn[1] + 2.2, config.spawn[2] - 3.5],
-                    followPlayer: true,
+                    pos: [th.x + 1.8, th.y + 2.2, th.z],
+                    followPlayer: false,
+                    patrolRadius: 2.0,
                     zoneRadius: 3.1,
                 });
             }
-            // Place 1–2 Hunter Bots spaced fairly along the route (skip start area)
-            if (this.routeTargets.length >= 4) {
-                const pickIdx1 = Math.floor(this.routeTargets.length * 0.42);
-                const t1 = this.routeTargets[pickIdx1];
+
+            if ((isMidCampaign || isHardCampaign || isHardPuzzle) && this.routeTargets.length >= 5) {
+                const huntIdx = Math.floor(this.routeTargets.length * 0.62);
+                const t1 = this.routeTargets[huntIdx];
                 autoBots.push({
                     type: 'HUNTER',
-                    pos: [t1.x + 2.2, t1.y + 1.9, t1.z],
-                    patrolRadius: 3.4,
-                    detectRadius: 10.5,
-                    zoneRadius: 1.65,
-                    chaseSpeed: config.isMultiplayer ? 2.6 : 3.2,
-                });
-            }
-            if (this.routeTargets.length >= 8 && !config.isPuzzle) {
-                const pickIdx2 = Math.floor(this.routeTargets.length * 0.78);
-                const t2 = this.routeTargets[pickIdx2];
-                autoBots.push({
-                    type: 'HUNTER',
-                    pos: [t2.x - 2.2, t2.y + 2.0, t2.z],
-                    patrolRadius: 3.4,
-                    detectRadius: 11.0,
-                    zoneRadius: 1.65,
-                    chaseSpeed: config.isMultiplayer ? 2.8 : 3.4,
+                    pos: [t1.x + 2.4, t1.y + 2.0, t1.z],
+                    patrolRadius: 3.2,
+                    detectRadius: 10.0,
+                    zoneRadius: 1.6,
+                    chaseSpeed: 3.0,
                 });
             }
             this.botController.load(autoBots);
@@ -242,14 +237,8 @@ export class LevelManager {
         this.endlessSafePos = new THREE.Vector3(0, 0.7, 1.5);
         this.endlessAirTime = 0;
         this.endlessDriftOut = null;
-        this.botController.load([
-            {
-                type: 'HELPER',
-                pos: [1.8, 2.8, -2.5],
-                followPlayer: true,
-                zoneRadius: 3.2,
-            },
-        ]);
+        // Start Infinity Run clean — Hunter & Helper bots only appear rarely at harder depth
+        this.botController.clear();
         return level;
     }
 

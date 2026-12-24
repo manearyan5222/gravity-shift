@@ -185,7 +185,7 @@ export class TouchControls {
                     e.stopPropagation();
                     const dir = btn.dataset.gdir;
                     if (dir) {
-                        this.setActiveGravity(dir);
+                        // Active highlight is synced by GameManager after resolving relative 90° rotation
                         this.handlers.onManualGravity?.(dir);
                     }
                 };
