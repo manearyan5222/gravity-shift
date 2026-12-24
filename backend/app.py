@@ -103,6 +103,16 @@ def serve_index():
     return FileResponse(PROJECT_ROOT / 'index.html', media_type='text/html')
 
 
+@app.get('/manifest.webmanifest')
+def serve_manifest():
+    return FileResponse(PROJECT_ROOT / 'manifest.webmanifest', media_type='application/manifest+json')
+
+
+@app.get('/service-worker.js')
+def serve_service_worker():
+    return FileResponse(PROJECT_ROOT / 'service-worker.js', media_type='application/javascript')
+
+
 @app.get('/gravity-shift.apk')
 def serve_apk():
     apk = PROJECT_ROOT / 'gravity-shift.apk'

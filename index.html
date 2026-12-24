@@ -15,10 +15,15 @@
     <div id="death-flash" class="death-flash"></div>
 
     <!-- MAIN MENU -->
-    <div id="screen-main-menu" class="overlay-screen">
-        <div class="panel menu-panel">
-            <div class="eyebrow">ORBITAL STATION • 3D GRAVITY PLATFORMER</div>
-            <h1 class="game-title">GRAVITY <span>SHIFT</span></h1>
+    <div id="screen-main-menu" class="overlay-screen menu-hero-screen">
+        <div class="panel menu-panel menu-hero-panel">
+            <div class="hero-brand">
+                <img class="hero-icon-gem" src="./assets/icon.png" alt="Gravity Shift" />
+                <div class="hero-brand-text">
+                    <div class="eyebrow">ORBITAL STATION • 3D PLATFORMER</div>
+                    <h1 class="game-title">GRAVITY <span>SHIFT</span></h1>
+                </div>
+            </div>
             <div class="account-bar">
                 <button id="menu-account-chip" class="account-chip" type="button" title="Open Account & Profile">
                     <span class="account-dot"></span>
@@ -26,38 +31,60 @@
                 </button>
                 <button id="btn-menu-logout" class="btn btn-ghost btn-chip-logout hidden" type="button" title="Log Out">Log Out</button>
             </div>
-            <p class="subtitle">Master all six gravity directions across campaign sectors, endless survival runs, 3-second morphing puzzle vaults, and 4-player races.</p>
+            <p class="subtitle">Move through six shifting planes of gravity across sculpted orbital sectors, endless runs, and ghost duels.</p>
 
             <div class="menu-buttons">
-                <button id="btn-play" class="btn btn-primary">Play • Select Mode</button>
-                <button id="btn-customize" class="btn">Customize Explorer</button>
-                <button id="btn-quiz" class="btn">Field Manual (Obstacles &amp; Skills)</button>
-                <button id="btn-phone-controller" class="btn">Phone Controller (QR)</button>
-                <button id="btn-account" class="btn">Account &amp; Profile</button>
-                <button id="btn-settings" class="btn">Settings</button>
-                <button id="btn-quit" class="btn btn-ghost">Quit</button>
+                <button id="btn-play" class="btn btn-primary btn-hero-cta">
+                    <span>Play</span>
+                    <small>Campaign • Infinity • Puzzles • Online</small>
+                </button>
+                <div class="menu-secondary-grid">
+                    <button id="btn-customize" class="btn btn-tile">
+                        <strong>Customize</strong>
+                        <small>Suit &amp; Class</small>
+                    </button>
+                    <button id="btn-quiz" class="btn btn-tile">
+                        <strong>Field Manual</strong>
+                        <small>Skills &amp; Hazards</small>
+                    </button>
+                    <button id="btn-phone-controller" class="btn btn-tile">
+                        <strong>Phone Pad</strong>
+                        <small>QR Controller</small>
+                    </button>
+                    <button id="btn-account" class="btn btn-tile">
+                        <strong>Account</strong>
+                        <small>Profile &amp; Cloud</small>
+                    </button>
+                    <button id="btn-settings" class="btn btn-tile">
+                        <strong>Settings</strong>
+                        <small>Audio &amp; Controls</small>
+                    </button>
+                    <button id="btn-quit" class="btn btn-tile btn-ghost">
+                        <strong>Exit</strong>
+                        <small>Close Session</small>
+                    </button>
+                </div>
             </div>
 
             <div class="legend-strip">
-                <span class="legend-chip" style="--c:#facc15">Yellow: Down</span>
-                <span class="legend-chip" style="--c:#38bdf8">Blue: Up</span>
-                <span class="legend-chip" style="--c:#c084fc">Purple: Left</span>
-                <span class="legend-chip" style="--c:#f87171">Red: Right</span>
-                <span class="legend-chip" style="--c:#4ade80">Green: Forward</span>
-                <span class="legend-chip" style="--c:#f8fafc">White: Backward</span>
+                <span class="legend-chip" style="--c:#facc15">↓ Down</span>
+                <span class="legend-chip" style="--c:#38bdf8">↑ Up</span>
+                <span class="legend-chip" style="--c:#c084fc">← Left</span>
+                <span class="legend-chip" style="--c:#f87171">→ Right</span>
+                <span class="legend-chip" style="--c:#4ade80">▲ Fwd</span>
+                <span class="legend-chip" style="--c:#f8fafc">▼ Back</span>
             </div>
 
             <div class="controls-mini">
                 <span><kbd>WASD</kbd> Move</span>
                 <span><kbd>SPACE</kbd> Jump</span>
-                <span><kbd>SHIFT</kbd> Sprint</span>
-                <span><kbd>1–6</kbd> Gravity Shift</span>
-                <span><kbd>V</kbd> 1st/3rd View</span>
-                <span><kbd>Mouse</kbd> Look</span>
+                <span><kbd>1–6</kbd> Gravity</span>
+                <span><kbd>V</kbd> Camera</span>
+                <span><kbd>ESC</kbd> Pause</span>
             </div>
 
             <div class="credits-line">
-                Created by <strong>Aryan Mane</strong>
+                A Game by <strong>Aryan Mane</strong>
             </div>
         </div>
     </div>
