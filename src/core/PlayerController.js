@@ -547,14 +547,31 @@ export class PlayerController {
         const gAcc = this.gravity.getGravityAcceleration();
 
         // 2. Compute movement wish direction on current gravity tangent plane
+        // Project the rendered camera's own forward/right axes so Left/Right (A/D)
+        // always match the screen — even when looking back (yaw=PI) or mid-gravity-flip.
         const camForward = cameraBasis.forward.clone();
-        camForward.addScaledVector(up, -camForward.dot(up));
-        if (camForward.lengthSq() < 1e-5) {
-            camForward.set(0, 0, -1).applyQuaternion(this.gravity.targetQuat);
-        } else {
-            camForward.normalize();
+        const fwdDotUp = camForward.dot(up);
+        camForward.addScaledVector(up, -fwdDotUp);
+        if (camForward.lengthSq() < 1e-4) {
+            // Camera looking directly into/away from new floor: use screen-up aligned with flip direction
+            if (cameraBasis.up) {
+                camForward.copy(cameraBasis.up);
+                camForward.addScaledVector(up, -camForward.dot(up));
+                if (fwdDotUp > 0) camForward.negate();
+            }
+            if (camForward.lengthSq() < 1e-4) {
+                camForward.set(0, 0, -1).applyQuaternion(this.gravity.targetQuat);
+            }
         }
-        const camRight = new THREE.Vector3().crossVectors(camForward, up).normalize();
+        camForward.normalize();
+
+        const camRight = cameraBasis.right
+            ? cameraBasis.right.clone().addScaledVector(up, -cameraBasis.right.dot(up))
+            : new THREE.Vector3();
+        if (camRight.lengthSq() < 1e-4) {
+            camRight.crossVectors(camForward, up);
+        }
+        camRight.normalize();
 
         const keyX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         const keyZ = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
