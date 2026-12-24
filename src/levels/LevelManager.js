@@ -95,7 +95,7 @@ export class LevelManager {
             const isMidCampaign = !config.isPuzzle && !config.isMultiplayer && config.id === 3;
             const isHardPuzzle = Boolean(config.isPuzzle) && typeof config.num === 'number' && config.num >= 3;
 
-            if ((isHardCampaign || isHardPuzzle) && this.routeTargets.length >= 4) {
+            if (isHardCampaign && this.routeTargets.length >= 4) {
                 const helpIdx = Math.floor(this.routeTargets.length * 0.25);
                 const th = this.routeTargets[helpIdx];
                 autoBots.push({
@@ -105,9 +105,20 @@ export class LevelManager {
                     patrolRadius: 2.0,
                     zoneRadius: 3.1,
                 });
+            } else if (isHardPuzzle && config.spawn && config.goal) {
+                const mx = (config.spawn[0] + config.goal.pos[0]) * 0.35;
+                const my = Math.max(config.spawn[1], config.goal.pos[1]) + 2.0;
+                const mz = config.spawn[2] + (config.goal.pos[2] - config.spawn[2]) * 0.35;
+                autoBots.push({
+                    type: 'HELPER',
+                    pos: [mx + 1.8, my, mz],
+                    followPlayer: false,
+                    patrolRadius: 1.8,
+                    zoneRadius: 3.0,
+                });
             }
 
-            if ((isMidCampaign || isHardCampaign || isHardPuzzle) && this.routeTargets.length >= 5) {
+            if ((isMidCampaign || isHardCampaign) && this.routeTargets.length >= 5) {
                 const huntIdx = Math.floor(this.routeTargets.length * 0.62);
                 const t1 = this.routeTargets[huntIdx];
                 autoBots.push({
@@ -117,6 +128,18 @@ export class LevelManager {
                     detectRadius: 10.0,
                     zoneRadius: 1.6,
                     chaseSpeed: 3.0,
+                });
+            } else if (isHardPuzzle && config.spawn && config.goal) {
+                const hx = (config.spawn[0] + config.goal.pos[0]) * 0.68;
+                const hy = Math.max(config.spawn[1], config.goal.pos[1]) + 2.0;
+                const hz = config.spawn[2] + (config.goal.pos[2] - config.spawn[2]) * 0.68;
+                autoBots.push({
+                    type: 'HUNTER',
+                    pos: [hx + 2.2, hy, hz],
+                    patrolRadius: 2.6,
+                    detectRadius: 9.5,
+                    zoneRadius: 1.55,
+                    chaseSpeed: 2.7,
                 });
             }
             this.botController.load(autoBots);
@@ -141,7 +164,7 @@ export class LevelManager {
         this.puzzleIndex = safeIndex;
         const arena = PUZZLE_ARENAS[safeIndex];
         this.currentLevel = { ...arena, isPuzzle: true };
-        this._loadStaticConfig(arena);
+        this._loadStaticConfig(this.currentLevel);
         this.puzzleManager.load(arena, this.platformController.platforms);
         this.puzzleStatus = {
             phase: 0,
