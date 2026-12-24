@@ -588,7 +588,16 @@ export class GameManager {
                 this.onAppForeground();
             }
         });
+        document.addEventListener('freeze', () => this.onAppBackground());
+        document.addEventListener('resume', () => {
+            if (!document.hidden) this.onAppForeground();
+        });
+        window.addEventListener('blur', () => this.onAppBackground());
+        window.addEventListener('focus', () => {
+            if (!document.hidden) this.onAppForeground();
+        });
         window.addEventListener('pagehide', () => this.shutdownForExit());
+        window.addEventListener('beforeunload', () => this.shutdownForExit());
     }
 
     onAppBackground() {
@@ -607,6 +616,7 @@ export class GameManager {
 
     onAppForeground() {
         if (this._stopped || !this._suspended) return;
+        if (document.hidden) return;
         this._suspended = false;
         this.audio.resumeFromBackground();
         this.lastFrameTime = performance.now();
@@ -1823,7 +1833,7 @@ export class GameManager {
     }
 
     _loop(now) {
-        if (this._stopped || this._suspended) {
+        if (this._stopped || this._suspended || document.hidden) {
             this._rafId = null;
             return;
         }

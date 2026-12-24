@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -172,9 +173,40 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
+        if (hasFocus && !isExiting) {
             hideSystemUI();
+            if (webView != null) {
+                webView.evaluateJavascript(
+                    "(function(){if(window.__gravityShiftGame&&window.__gravityShiftGame.onAppForeground){window.__gravityShiftGame.onAppForeground();}})()",
+                    null
+                );
+            }
+        } else if (!hasFocus && !isExiting && webView != null) {
+            webView.evaluateJavascript(
+                "(function(){if(window.__gravityShiftGame&&window.__gravityShiftGame.onAppBackground){window.__gravityShiftGame.onAppBackground();}})()",
+                null
+            );
         }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (webView != null && !isExiting) {
+            webView.evaluateJavascript(
+                "(function(){if(window.__gravityShiftGame&&window.__gravityShiftGame.onAppBackground){window.__gravityShiftGame.onAppBackground();}})()",
+                null
+            );
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
+            exitAppImmediately();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private void destroyWebView() {

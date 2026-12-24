@@ -20,6 +20,8 @@ export class AudioManager {
 
         this.musicStarted = false;
         this.musicTimer = null;
+        this.isSuspended = false;
+        this.isShutdown = false;
         this.seqStep = 0;
         this.intensity = 'MENU'; // 'MENU' | 'ACTIVE' | 'DANGER' | 'VICTORY'
     }
@@ -55,6 +57,9 @@ export class AudioManager {
     }
 
     unlock() {
+        if (this.isShutdown || this.isSuspended || (typeof document !== 'undefined' && document.hidden)) {
+            return;
+        }
         if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return;
@@ -146,19 +151,57 @@ export class AudioManager {
         }
     }
 
+    _hardMuteOutputs() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        for (const node of [this.musicGain, this.sfxGain, this.voice?.voiceGain]) {
+            if (node && node.gain) {
+                try {
+                    node.gain.cancelScheduledValues(now);
+                    node.gain.setValueAtTime(0, now);
+                } catch {
+                    // Ignore
+                }
+            }
+        }
+    }
+
+    _restoreOutputs() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (this.musicGain?.gain) {
+            this.musicGain.gain.cancelScheduledValues(now);
+            this.musicGain.gain.setValueAtTime(this._effectiveMusicGain(), now);
+        }
+        if (this.sfxGain?.gain) {
+            this.sfxGain.gain.cancelScheduledValues(now);
+            this.sfxGain.gain.setValueAtTime(this._effectiveSfxGain(), now);
+        }
+        if (this.voice?.voiceGain?.gain) {
+            this.voice.voiceGain.gain.cancelScheduledValues(now);
+            this.voice.voiceGain.gain.setValueAtTime(this.voice._effectiveGain(), now);
+        }
+    }
+
     suspendAll() {
+        this.isSuspended = true;
         if (this.musicTimer) {
             clearInterval(this.musicTimer);
             this.musicTimer = null;
-            this.musicStarted = false;
         }
+        this.musicStarted = false;
+        this._hardMuteOutputs();
         if (this.ctx && this.ctx.state === 'running') {
             this.ctx.suspend().catch(() => {});
         }
     }
 
     resumeFromBackground() {
+        if (this.isShutdown) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        this.isSuspended = false;
         if (!this.ctx) return;
+        this._restoreOutputs();
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
         }
@@ -168,11 +211,22 @@ export class AudioManager {
     }
 
     shutdown() {
+        this.isShutdown = true;
+        this.isSuspended = true;
         if (this.musicTimer) {
             clearInterval(this.musicTimer);
             this.musicTimer = null;
         }
         this.musicStarted = false;
+        this._hardMuteOutputs();
+        if (this.compressor) {
+            try {
+                this.compressor.disconnect();
+            } catch {
+                // Ignore
+            }
+            this.compressor = null;
+        }
         if (this.ctx) {
             try {
                 this.ctx.close().catch(() => {});
@@ -197,7 +251,8 @@ export class AudioManager {
         ];
 
         const tickStep = () => {
-            if (!this.ctx || this.ctx.state !== 'running') return;
+            if (this.isShutdown || this.isSuspended || !this.ctx || this.ctx.state !== 'running') return;
+            if (typeof document !== 'undefined' && document.hidden) return;
             if (this.musicMuted || this.musicVolume <= 0.01) return;
 
             const now = this.ctx.currentTime;
