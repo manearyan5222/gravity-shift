@@ -749,6 +749,13 @@ export class GameManager {
         }
         try {
             const res = await this.account.register(creds);
+            if (res.offline) {
+                this.ui.setVerifyBoxVisible(false);
+                this._syncProfileToAccount();
+                await this._openProfileScreen();
+                this.ui.showBanner('LOCAL PILOT ACCOUNT READY!', '#4ade80', 1.8);
+                return;
+            }
             const devNote = res.devVerificationCode
                 ? ` [Dev Verification Code: ${res.devVerificationCode}]`
                 : '';

@@ -28,8 +28,21 @@ export class AccountClient {
     }
 
     _hasRemoteEndpoint() {
+        if (this.baseUrl) return true;
         if (this.isNativeAndroid && window.location.host === 'gravityshift.local') {
-            return Boolean(this.baseUrl);
+            return false;
+        }
+        const host = (window.location.hostname || '').toLowerCase();
+        // Static game hosts (itch.io CDN, GitHub Pages, Netlify, etc.) have no /api backend unless user configures one
+        if (
+            host.endsWith('.itch.zone')
+            || host.endsWith('.itch.io')
+            || host.endsWith('.github.io')
+            || host.endsWith('.netlify.app')
+            || host.endsWith('.pages.dev')
+            || window.location.protocol === 'file:'
+        ) {
+            return false;
         }
         return true;
     }
@@ -271,11 +284,11 @@ export class AccountClient {
             this._notify();
             return data;
         } catch (err) {
-            if (err && !err.status) {
+            if (err && (!err.status || err.status === 403 || err.status === 404 || err.status === 405)) {
                 this.serverAvailable = false;
                 return {
                     ...this.signInOffline(username || email.split('@')[0], email),
-                    message: 'Offline mode: saved your pilot profile locally on this device (no server needed).',
+                    message: 'Saved your pilot profile locally in this browser (no server needed).',
                 };
             }
             throw err;
@@ -301,11 +314,11 @@ export class AccountClient {
             this._notify();
             return data;
         } catch (err) {
-            if (err && !err.status) {
+            if (err && (!err.status || err.status === 403 || err.status === 404 || err.status === 405)) {
                 this.serverAvailable = false;
                 return {
                     ...this.signInOffline(identifier.split('@')[0] || identifier, identifier.includes('@') ? identifier : ''),
-                    message: 'Offline mode: signed in locally on this device (no server needed).',
+                    message: 'Signed in locally in this browser (no server needed).',
                 };
             }
             throw err;
