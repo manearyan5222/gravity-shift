@@ -158,6 +158,7 @@ export class AudioManager {
             if (node && node.gain) {
                 try {
                     node.gain.cancelScheduledValues(now);
+                    node.gain.value = 0;
                     node.gain.setValueAtTime(0, now);
                 } catch {
                     // Ignore
@@ -170,16 +171,22 @@ export class AudioManager {
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
         if (this.musicGain?.gain) {
+            const mv = this._effectiveMusicGain();
             this.musicGain.gain.cancelScheduledValues(now);
-            this.musicGain.gain.setValueAtTime(this._effectiveMusicGain(), now);
+            this.musicGain.gain.value = mv;
+            this.musicGain.gain.setValueAtTime(mv, now);
         }
         if (this.sfxGain?.gain) {
+            const sv = this._effectiveSfxGain();
             this.sfxGain.gain.cancelScheduledValues(now);
-            this.sfxGain.gain.setValueAtTime(this._effectiveSfxGain(), now);
+            this.sfxGain.gain.value = sv;
+            this.sfxGain.gain.setValueAtTime(sv, now);
         }
         if (this.voice?.voiceGain?.gain) {
+            const vv = this.voice._effectiveGain();
             this.voice.voiceGain.gain.cancelScheduledValues(now);
-            this.voice.voiceGain.gain.setValueAtTime(this.voice._effectiveGain(), now);
+            this.voice.voiceGain.gain.value = vv;
+            this.voice.voiceGain.gain.setValueAtTime(vv, now);
         }
     }
 
