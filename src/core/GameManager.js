@@ -1,0 +1,2073 @@
+import * as THREE from '../../vendor/three.module.min.js';
+import { MaterialLibrary } from '../world/MaterialLibrary.js';
+import { SpaceEnvironment } from '../world/SpaceEnvironment.js';
+import { PostProcessor } from './PostProcessor.js';
+import { ParticleSystem } from '../world/ParticleSystem.js';
+import { PlayerController } from './PlayerController.js';
+import { CameraController } from './CameraController.js';
+import { CheckpointManager } from './CheckpointManager.js';
+import { LevelManager } from '../levels/LevelManager.js';
+import { AudioManager } from '../audio/AudioManager.js';
+import { UIManager } from '../ui/UIManager.js';
+import { QuizManager } from '../ui/QuizManager.js';
+import { TouchControls } from '../ui/TouchControls.js';
+import { GRAVITY_DIRECTIONS } from './GravityController.js';
+import { AccountClient } from '../services/AccountClient.js';
+import { MultiplayerClient } from '../multiplayer/MultiplayerClient.js';
+import { PhoneControllerHost } from '../multiplayer/PhoneControllerHost.js';
+import { RemotePlayerManager } from '../multiplayer/RemotePlayerManager.js';
+
+/**
+ * Top-level game orchestrator: renderer, fixed-step physics loop, input, states, and progression.
+ */
+export class GameManager {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.state = 'MENU'; // MENU | PLAYING | PAUSED | DEAD | COMPLETE
+
+        // Scene & Renderer
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 400);
+        this.renderer = new THREE.WebGLRenderer({
+            canvas: this.canvas,
+            antialias: true,
+            powerPreference: 'high-performance',
+        });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.08;
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+        // Subsystems
+        this.audio = new AudioManager();
+        this.materialLib = new MaterialLibrary(this.renderer);
+        this.environment = new SpaceEnvironment(this.scene, this.materialLib);
+        this.postProcessor = new PostProcessor(this.renderer, this.scene, this.camera);
+        this.particles = new ParticleSystem(this.scene);
+        this.checkpointManager = new CheckpointManager(this.scene);
+        this.cameraController = new CameraController(this.camera);
+        this.account = new AccountClient();
+        this.remotePlayers = new RemotePlayerManager(this.scene);
+        this.authReturnTarget = 'mainMenu';
+        this.phonePairReturnTarget = 'mainMenu';
+        this.puzzleProgress = this._loadPuzzleProgress();
+
+        this.multiplayer = new MultiplayerClient({
+            onRoomUpdate: (room) => {
+                const isFin = room?.isFinite !== false;
+                if (this.state === 'MENU' || this.state === 'MP_LOBBY') {
+                    this.ui.renderMultiplayerLobby(room, this.multiplayer.youUserId);
+                }
+                if (this.state === 'PLAYING' || this.state === 'RACE_COUNTDOWN') {
+                    this.remotePlayers.syncPlayers(room.players, this.multiplayer.youUserId, isFin);
+                    this.ui.updateMultiplayerHUD(room.players, this.multiplayer.youUserId, isFin);
+                }
+            },
+            onCountdown: (seconds, room) => {
+                if (this.state !== 'RACE_COUNTDOWN') {
+                    this._enterMultiplayerCourse(room, true);
+                }
+                this.ui.renderMultiplayerLobby(room, this.multiplayer.youUserId);
+                this.ui.showMultiplayerCountdown(seconds);
+                this.audio.setIntensity('DANGER');
+                this.audio.playCountdownTick(false);
+            },
+            onRaceStart: (room) => {
+                const isFin = room?.isFinite !== false;
+                if (this.state !== 'RACE_COUNTDOWN' && this.state !== 'PLAYING') {
+                    this._enterMultiplayerCourse(room, false);
+                }
+                this.state = 'PLAYING';
+                this.levelElapsed = 0;
+                this.ui.showMultiplayerCountdown('GO!');
+                this.audio.setIntensity('ACTIVE');
+                this.audio.playCountdownTick(true);
+                setTimeout(() => {
+                    if (this.state === 'PLAYING') this.ui.showMultiplayerCountdown(null);
+                }, 900);
+                this.remotePlayers.syncPlayers(room.players, this.multiplayer.youUserId, isFin);
+                this.ui.updateMultiplayerHUD(room.players, this.multiplayer.youUserId, isFin);
+                this.ui.showBanner(
+                    isFin ? 'RACE STARTED! PASS THROUGH RIVAL GHOSTS!' : 'INFINITY DUEL! SAME TRACK • 1 LIFE!',
+                    '#4ade80',
+                    1.8
+                );
+            },
+            onPositions: (players) => {
+                if (this.state === 'PLAYING') {
+                    const isFin = this.multiplayer.room?.isFinite !== false;
+                    this.remotePlayers.syncPlayers(players, this.multiplayer.youUserId, isFin);
+                    this.ui.updateMultiplayerHUD(players, this.multiplayer.youUserId, isFin);
+                }
+            },
+            onPlayerRespawning: (msg) => {
+                if (msg.userId !== this.multiplayer.youUserId && msg.room) {
+                    const who = msg.room.players?.find((p) => p.userId === msg.userId);
+                    this.ui.showBanner(`${who?.explorerName || 'Rival'} respawning...`, '#fbbf24', 1.1);
+                }
+            },
+            onPlayerEliminated: (msg) => {
+                if (msg.userId !== this.multiplayer.youUserId && msg.room) {
+                    const who = msg.room.players?.find((p) => p.userId === msg.userId);
+                    this.ui.showBanner(`${who?.explorerName || 'Rival'} out at ${Math.round(msg.distance || 0)}m!`, '#f87171', 1.5);
+                }
+            },
+            onPlayerFinished: (msg) => {
+                if (msg.userId === this.multiplayer.youUserId) {
+                    this.audio.playLevelComplete();
+        this.audio.setIntensity('VICTORY');
+                    this.ui.showBanner(`FINISH VERIFIED! RANK #${msg.rank}`, '#4ade80', 2.0);
+                } else {
+                    const who = msg.room?.players?.find((p) => p.userId === msg.userId);
+                    this.ui.showBanner(`${who?.explorerName || 'Opponent'} finished #${msg.rank}!`, '#c084fc', 1.6);
+                }
+                if (msg.room) {
+                    this.ui.updateMultiplayerHUD(msg.room.players, this.multiplayer.youUserId);
+                }
+            },
+            onRaceFinished: (msg) => {
+                this._handleMultiplayerFinished(msg);
+            },
+            onCorrection: (msg) => {
+                if (Array.isArray(msg.pos) && msg.pos.length === 3) {
+                    this.player.position.set(msg.pos[0], msg.pos[1], msg.pos[2]);
+                    this.player.velocity.set(0, 0, 0);
+                    this.ui.showBanner('POSITION SYNC CORRECTION', '#f59e0b', 1.1);
+                }
+            },
+            onNotice: (msg) => {
+                this.ui.showMpAlert(msg.message, msg.level === 'warn' ? 'error' : 'info');
+                if (this.state === 'RACE_COUNTDOWN') {
+                    this.state = 'MP_LOBBY';
+                    this.audio.setIntensity('MENU');
+                    this.remotePlayers.clear();
+                    this.ui.showMultiplayerCountdown(null);
+                    this.ui.showScreen('multiplayer');
+                }
+            },
+            onError: (err) => {
+                this.ui.showMpAlert(err.message, 'error');
+            },
+        }, this.account);
+
+        this.player = new PlayerController(this.scene, {
+            onJump: (pos, up) => {
+                this.audio.playJump();
+                this.player.triggerJumpBoostVisual();
+                this.particles.emitBurst(pos, 0x38bdf8, 12, 3.8, 0.13, 0.38, up.clone().multiplyScalar(-5.5));
+                this.particles.emitBurst(pos, 0xe0f2fe, 6, 2.2, 0.09, 0.22, up.clone().multiplyScalar(-4.0));
+            },
+            onLand: (pos, up, speed) => {
+                this.audio.playLand(speed);
+                this.particles.emitBurst(pos, 0xe2e8f0, 10, 2.8, 0.1, 0.3, up.clone().multiplyScalar(-3));
+            },
+        });
+
+        this.levelManager = new LevelManager(this.scene, {
+            materialLib: this.materialLib,
+            onBounce: (pos) => {
+                this.audio.playBounce();
+                this.particles.emitBurst(pos, 0x4ade80, 16, 6.0, 0.13, 0.45);
+            },
+            onBreak: (pos) => {
+                this.audio.playPlatformBreak();
+                this.particles.emitBurst(pos, 0xfb7185, 22, 6.8, 0.18, 0.65, this.player.gravity.getGravityAcceleration());
+            },
+            onHazardHit: (reason = 'HAZARD IMPACT') => {
+                this.triggerDeath(reason);
+            },
+            onHazardWarning: () => {
+                this.audio.playHazardWarning();
+            },
+            onHelperAssist: (pos) => {
+                this.player.aeroTimer = Math.max(this.player.aeroTimer, 4.0);
+                this.player.magnetTimer = Math.max(this.player.magnetTimer, 5.0);
+                this.audio.playHelperAssist();
+                this.particles.emitBurst(pos, 0x34d399, 20, 6.0, 0.14, 0.5);
+                this.particles.emitRing(pos, this.player.gravity.getTargetUp(), 0x10b981, 3.6, 0.45);
+                this.ui.showBanner('HELPER BOT ASSIST: AERO + MAGNET!', '#34d399', 1.5);
+            },
+            onBumperHit: (pos) => {
+                this.audio.playBounce();
+                this.particles.emitBurst(pos, 0xfbbf24, 16, 6.2, 0.14, 0.45);
+                this.particles.emitRing(pos, this.player.gravity.getTargetUp(), 0xf59e0b, 2.8, 0.35);
+            },
+            onPuzzlePhaseShift: (phase) => {
+                this.audio.playShiftTick(true);
+                const letters = ['A', 'B', 'C', 'D'];
+                this.ui.showBanner(`ARENA SHIFT → PHASE ${letters[phase] || phase + 1}`, '#2dd4bf', 1.0);
+            },
+            onPuzzleWarningTick: () => {
+                this.audio.playShiftTick(false);
+            },
+        });
+
+        this.ui = new UIManager({
+            onOpenModes: () => {
+                this.audio.unlock();
+                this._refreshAccountSummaries();
+                this.ui.showScreen('modeSelect');
+            },
+            onOpenQuiz: () => {
+                this.audio.unlock();
+                this.ui.showScreen('quiz');
+            },
+            onOpenPhoneController: async (returnTo = 'mainMenu') => {
+                this.audio.unlock();
+                this.phonePairReturnTarget = returnTo;
+                this.ui.showScreen('phonePair');
+                if (!this.phoneController.session) {
+                    await this._createPhonePairingSession();
+                } else {
+                    this.ui.renderPhonePairing(this.phoneController.session);
+                    this.ui.setPhonePairStatus(
+                        this.phoneController.phoneConnected,
+                        this.phoneController.phoneConnected
+                            ? `Phone connected (${this.phoneController.session.code})!`
+                            : `Ready! Scan QR or enter code ${this.phoneController.session.code} on your phone.`
+                    );
+                }
+            },
+            onRegeneratePhonePair: async () => this._createPhonePairingSession(),
+            onDisconnectPhone: () => this.phoneController.disconnectPhone(),
+            onClosePhonePair: () => {
+                if (this.phonePairReturnTarget === 'pause') {
+                    this.ui.showHudAndOverlay('pause');
+                } else {
+                    this.ui.showScreen('mainMenu');
+                }
+            },
+            onPlay: () => {
+                this.audio.unlock();
+                this.startLevel(0);
+            },
+            onPlayInfinity: () => {
+                this.audio.unlock();
+                this.startInfinity();
+            },
+            onOpenLevels: () => {
+                this.audio.unlock();
+                this.ui.renderLevelList(this.levelManager.getAllLevels(), this.progress, this.endlessBestDistance);
+                this.ui.showScreen('levelSelect');
+            },
+            onOpenPuzzles: () => {
+                this.audio.unlock();
+                this.ui.renderPuzzleList(this.levelManager.getAllPuzzleArenas(), this.puzzleProgress);
+                this.ui.showScreen('puzzleSelect');
+            },
+            onSelectPuzzle: (idx) => {
+                this.audio.unlock();
+                this.startPuzzle(idx);
+            },
+            onOpenAccount: () => {
+                this.audio.unlock();
+                this.authReturnTarget = 'mainMenu';
+                if (this.account.isSignedIn()) {
+                    this._openProfileScreen();
+                } else {
+                    this.ui.setAuthTab('login');
+                    this.ui.setVerifyBoxVisible(false);
+                    this.ui.showScreen('auth');
+                }
+            },
+            onCloseAuth: () => {
+                if (this.account.isSignedIn() && this.authReturnTarget === 'multiplayer') {
+                    this._openMultiplayerScreen();
+                } else {
+                    this.ui.showScreen(this.authReturnTarget === 'multiplayer' ? 'modeSelect' : 'mainMenu');
+                }
+            },
+            onAuthContinue: () => {
+                this.audio.playMenuClick();
+                if (this.authReturnTarget === 'multiplayer') {
+                    this._openMultiplayerScreen();
+                } else {
+                    this._openProfileScreen();
+                }
+            },
+            onLogin: async (creds) => this._handleLogin(creds),
+            onRegister: async (creds) => this._handleRegister(creds),
+            onForgotPassword: async (email) => this._handleForgotPassword(email),
+            onResetPassword: async (payload) => this._handleResetPassword(payload),
+            onVerifyEmail: async (code) => this._handleVerifyEmail(code),
+            onResendVerification: async () => this._handleResendVerification(),
+            onLogout: async () => this._handleLogout(),
+            onGoogleSignIn: async () => this._handleGoogleSignIn(),
+            onOfflineSignIn: async () => this._handleOfflineSignIn(),
+            onDevGoogleSubmit: async (payload) => this._handleDevGoogleSubmit(payload),
+            onDeleteAccount: async () => this._handleDeleteAccount(),
+            onOpenMultiplayer: async () => this._openMultiplayerScreen(),
+            onMpQuickMatch: async (trackMode = 'BASIC') => this._mpQuickMatch(trackMode),
+            onMpHostRoom: async (trackMode = 'SPEEDWAY') => this._mpHostRoom(trackMode),
+            onMpJoinRoom: async (code) => this._mpJoinRoom(code),
+            onMpRefresh: async () => this._mpRefreshRooms(),
+            onMpToggleReady: () => {
+                const me = this.multiplayer.room?.players?.find((p) => p.userId === this.multiplayer.youUserId);
+                this.multiplayer.setReady(!me?.ready);
+            },
+            onMpStartRace: () => this.multiplayer.startRace(),
+            onMpLeaveRoom: () => {
+                this.multiplayer.leaveRoom();
+                this.ui.renderMultiplayerLobby(null, null);
+                this._mpRefreshRooms();
+            },
+            onMpBack: () => {
+                if (this.multiplayer.room) {
+                    this.multiplayer.leaveRoom();
+                    this.ui.renderMultiplayerLobby(null, null);
+                }
+                this.state = 'MENU';
+        this.audio.setIntensity('MENU');
+                this.audio.setIntensity('MENU');
+                this.ui.showScreen('modeSelect');
+            },
+            onOpenCustomize: () => {
+                this.audio.unlock();
+                this.state = 'CUSTOMIZE';
+                this.player.setFirstPersonMode(false);
+                this.cameraController.currentDist = 3.6;
+                this.cameraController.distance = 3.6;
+                this.cameraController.pitch = -0.1;
+                this.ui.showScreen('customize');
+            },
+            onCloseCustomize: () => {
+                this.state = 'MENU';
+        this.audio.setIntensity('MENU');
+                this.cameraController.distance = 8.4;
+                this.cameraController.currentDist = 8.4;
+                this.cameraController.pitch = -0.28;
+                this.player.setFirstPersonMode(this.cameraController.mode === 'FIRST_PERSON');
+                this._syncProfileToAccount();
+                this.ui.showScreen('mainMenu');
+            },
+            onCustomizeChange: (patch) => this.setPlayerCustomization(patch),
+            onOpenSettings: () => {
+                this.audio.unlock();
+                this.ui.showScreen('settings');
+            },
+            onCloseSettings: () => {
+                this._syncProfileToAccount();
+                this.ui.showScreen('mainMenu');
+            },
+            onQuit: () => {
+                this.exitPointerLock();
+                if (window.AndroidBridge && typeof window.AndroidBridge.exitApp === 'function') {
+                    this.shutdownForExit();
+                    window.AndroidBridge.exitApp();
+                    return;
+                }
+                this.ui.showScreen('quit');
+            },
+            onSelectLevel: (idx) => {
+                this.audio.unlock();
+                this.startLevel(idx);
+            },
+            onPause: () => this.pauseGame(),
+            onResume: () => this.resumeGame(),
+            onRestart: () => this.restartLevel(),
+            onMainMenu: () => this.returnToMainMenu(),
+            onNextLevel: () => {
+                if (this.levelManager.isPuzzle) {
+                    const next = this.levelManager.puzzleIndex + 1;
+                    if (next < this.levelManager.getPuzzleArenaCount()) {
+                        this.startPuzzle(next);
+                    } else {
+                        this.returnToMainMenu();
+                    }
+                    return;
+                }
+                const next = this.levelManager.currentIndex + 1;
+                if (next < this.levelManager.getLevelCount()) {
+                    this.startLevel(next);
+                } else {
+                    this.returnToMainMenu();
+                }
+            },
+            onMusicVolumeChange: (v) => this.audio.setMusicVolume(v),
+            onSfxVolumeChange: (v) => this.audio.setSfxVolume(v),
+            onVoiceVolumeChange: (v) => this.audio.setVoiceVolume(v),
+            onToggleMusicMute: () => {
+                this.audio.setMusicMuted(!this.audio.musicMuted);
+                this.ui.updateMuteButtons({
+                    musicMuted: this.audio.musicMuted,
+                    sfxMuted: this.audio.sfxMuted,
+                    voiceMuted: this.audio.voice.muted,
+                });
+            },
+            onToggleSfxMute: () => {
+                this.audio.setSfxMuted(!this.audio.sfxMuted);
+                this.ui.updateMuteButtons({
+                    musicMuted: this.audio.musicMuted,
+                    sfxMuted: this.audio.sfxMuted,
+                    voiceMuted: this.audio.voice.muted,
+                });
+            },
+            onToggleVoiceMute: () => {
+                this.audio.setVoiceMuted(!this.audio.voice.muted);
+                this.ui.updateMuteButtons({
+                    musicMuted: this.audio.musicMuted,
+                    sfxMuted: this.audio.sfxMuted,
+                    voiceMuted: this.audio.voice.muted,
+                });
+            },
+            onServerUrlChange: (url) => {
+                this.account.setServerUrl(url);
+                this.phoneController.setBaseUrl(this.account.baseUrl);
+                this.account.restoreSession();
+            },
+            onResetLocalProgress: () => this.resetLocalTestProgress(),
+            onSensitivityChange: (scale) => {
+                this.sensitivityScale = scale;
+                this.cameraController.sensitivity = 0.0024 * scale;
+                this._saveSetting('gs_sens_scale', scale);
+            },
+            onViewModeChange: (mode) => this.setCameraViewMode(mode, false),
+            onToggleView: () => this.toggleCameraViewMode(),
+            onManualGravity: (dirId) => this.triggerManualGravity(dirId),
+            onMouseControlsChange: (enabled) => this.setMouseControlsEnabled(enabled),
+            onTouchControlsChange: (mode) => this.setTouchControlsMode(mode),
+            onOrientationChange: (mode) => this.setOrientationMode(mode),
+            onQualityChange: (q) => this.setQualityMode(q),
+        });
+
+        this.touchControls = new TouchControls({
+            onLook: (dx, dy) => {
+                if (this.mouseControlsEnabled && this.state === 'PLAYING') {
+                    this.cameraController.rotate(dx, dy);
+                }
+            },
+            onJumpStart: () => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.player.queueJump();
+            },
+            onJumpEnd: () => {
+                if (this.state === 'PLAYING') this.player.releaseJump();
+            },
+            onManualGravity: (dirId) => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.triggerManualGravity(dirId);
+            },
+            onToggleView: () => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.toggleCameraViewMode();
+            },
+        });
+
+        // Settings & Progression
+        this.sensitivityScale = this._loadSetting('gs_sens_scale', 1.0);
+        this.cameraController.sensitivity = 0.0024 * this.sensitivityScale;
+        const savedView = this._loadStringSetting('gs_camera_mode', 'THIRD_PERSON');
+        this.mouseControlsEnabled = this._loadStringSetting('gs_mouse_look', 'ON') !== 'OFF';
+        const savedTouchMode = this._loadStringSetting('gs_touch_mode', 'AUTO');
+        const savedOrientation = this._loadStringSetting('gs_orientation', 'AUTO');
+        const defaultQuality = this.touchControls.isTouchDevice ? 'MEDIUM' : 'HIGH';
+        const savedQuality = this._loadStringSetting('gs_quality', defaultQuality);
+        const savedCustom = this._loadJsonSetting('gs_player_custom', {
+            name: 'Aryan',
+            characterId: 'SPRINTER',
+            suitColor: '#e2e8f0',
+            visorFinish: 'CYAN_CHROME',
+            trimColor: '#38bdf8',
+        });
+
+        this.setCameraViewMode(savedView, false);
+        this.setMouseControlsEnabled(this.mouseControlsEnabled);
+        this.setTouchControlsMode(savedTouchMode);
+        this.setOrientationMode(savedOrientation);
+        this.setQualityMode(savedQuality);
+        this.setPlayerCustomization(savedCustom);
+        this.ui.initSettings(
+            this.audio.musicVolume,
+            this.audio.sfxVolume,
+            this.sensitivityScale,
+            savedView,
+            this.mouseControlsEnabled,
+            savedTouchMode,
+            savedOrientation,
+            savedQuality,
+            this.audio.voice.volume,
+            this.audio.musicMuted,
+            this.audio.sfxMuted,
+            this.audio.voice.muted,
+            this.account.getServerUrl()
+        );
+        this.progress = this._loadProgress();
+        this.endlessBestDistance = this._loadSetting('gs_endless_best', 0);
+
+        // Run metrics
+        this.levelElapsed = 0;
+        this.deaths = 0;
+        this.deathTimer = 0;
+        this.lastDeathReason = 'OUT OF BOUNDS';
+        this.endlessDistance = 0;
+        this.endlessCoins = 0;
+        this.lastZoneType = null;
+        this.manualShiftCooldown = 0;
+        this.totalElapsed = 0;
+        this.accumulator = 0;
+        this.fixedDt = 1 / 120;
+
+        // Input state
+        this.input = {
+            forward: false,
+            backward: false,
+            left: false,
+            right: false,
+            sprint: false,
+        };
+        this.isDraggingLook = false;
+        this.lastMouse = { x: 0, y: 0 };
+
+        this._bindInputs();
+        this.phoneController = new PhoneControllerHost({
+            baseUrl: this.account.baseUrl,
+            onStatusChange: ({ phoneConnected, code }) => {
+                this.ui.setPhonePairStatus(
+                    phoneConnected,
+                    phoneConnected
+                        ? `Phone connected to this PC (${code})!`
+                        : `Phone disconnected. Reconnect on phone or scan QR (${code}).`
+                );
+            },
+            onLook: (dx, dy) => {
+                if (this.state === 'PLAYING') {
+                    this.cameraController.rotate(dx, dy);
+                }
+            },
+            onJumpStart: () => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.player.queueJump();
+            },
+            onJumpEnd: () => {
+                if (this.state === 'PLAYING') this.player.releaseJump();
+            },
+            onShift: () => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this._tryActivateSwitch();
+            },
+            onManualGravity: (dirId) => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.triggerManualGravity(dirId);
+            },
+            onView: () => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.toggleCameraViewMode();
+            },
+            onPause: () => {
+                if (this.state === 'PLAYING') this.pauseGame();
+                else if (this.state === 'PAUSED') this.resumeGame();
+            },
+        });
+        this.quizManager = new QuizManager({
+            audio: this.audio,
+            accountClient: this.account,
+            onRecordSaved: () => this._refreshAccountSummaries(),
+        });
+        this._loadPreviewScene();
+        this.ui.showScreen('mainMenu');
+        this._refreshAccountSummaries();
+        this._initAccountSession();
+
+        this._rafId = null;
+        this._suspended = false;
+        this._stopped = false;
+        this._bindLifecycleHooks();
+
+        this.lastFrameTime = performance.now();
+        this._rafId = requestAnimationFrame((t) => this._loop(t));
+    }
+
+    _bindLifecycleHooks() {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.onAppBackground();
+            } else {
+                this.onAppForeground();
+            }
+        });
+        window.addEventListener('pagehide', () => this.shutdownForExit());
+    }
+
+    onAppBackground() {
+        if (this._stopped || this._suspended) return;
+        this._suspended = true;
+        this._clearInputs();
+        if (this.state === 'PLAYING') {
+            this.pauseGame();
+        }
+        if (this._rafId !== null) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
+        this.audio.suspendAll();
+    }
+
+    onAppForeground() {
+        if (this._stopped || !this._suspended) return;
+        this._suspended = false;
+        this.audio.resumeFromBackground();
+        this.lastFrameTime = performance.now();
+        if (this._rafId === null) {
+            this._rafId = requestAnimationFrame((t) => this._loop(t));
+        }
+    }
+
+    shutdownForExit() {
+        if (this._stopped) return;
+        this._stopped = true;
+        this._suspended = true;
+        this._clearInputs();
+        if (this._rafId !== null) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
+        this.audio.shutdown();
+        try {
+            this.multiplayer?.disconnect?.(true);
+        } catch {
+            // Ignore
+        }
+        try {
+            this.phoneController?.closeSession?.();
+        } catch {
+            // Ignore
+        }
+    }
+
+    async _initAccountSession() {
+        this.account.onChange((state) => this._applyAccountState(state));
+        const res = await this.account.restoreSession();
+        if (res?.sessionExpired) {
+            this.ui.showAuthAlert('Your previous session expired or was revoked. Please sign in again.', 'info');
+        }
+    }
+
+    _applyAccountState({ user, profile, records }) {
+        if (profile) {
+            this.setPlayerCustomization(
+                {
+                    name: profile.explorerName,
+                    characterId: profile.settings?.characterId || 'SPRINTER',
+                    suitColor: profile.suitColor,
+                    visorFinish: profile.visorFinish,
+                    trimColor: profile.trimColor,
+                },
+                false
+            );
+            const s = profile.settings || {};
+            if (s.quality) this.setQualityMode(s.quality);
+            if (typeof s.musicVol === 'number') this.audio.setMusicVolume(s.musicVol);
+            if (typeof s.sfxVol === 'number') this.audio.setSfxVolume(s.sfxVol);
+            if (typeof s.voiceVol === 'number') this.audio.setVoiceVolume(s.voiceVol);
+            if (typeof s.musicMuted === 'boolean') this.audio.setMusicMuted(s.musicMuted);
+            if (typeof s.sfxMuted === 'boolean') this.audio.setSfxMuted(s.sfxMuted);
+            if (typeof s.voiceMuted === 'boolean') this.audio.setVoiceMuted(s.voiceMuted);
+            this.ui.updateMuteButtons({
+                musicMuted: this.audio.musicMuted,
+                sfxMuted: this.audio.sfxMuted,
+                voiceMuted: this.audio.voice.muted,
+            });
+            if (typeof s.sensScale === 'number') {
+                this.sensitivityScale = s.sensScale;
+                this.cameraController.sensitivity = 0.0024 * s.sensScale;
+            }
+            if (s.viewMode) this.setCameraViewMode(s.viewMode, false);
+            if (typeof s.mouseEnabled === 'boolean') this.setMouseControlsEnabled(s.mouseEnabled);
+            if (s.touchMode) this.setTouchControlsMode(s.touchMode);
+            if (s.orientationMode) this.setOrientationMode(s.orientationMode);
+        }
+
+        if (Array.isArray(records)) {
+            for (const rec of records) {
+                if (rec.mode === 'CAMPAIGN' && rec.bestTimeMs) {
+                    const idNum = parseInt(String(rec.levelKey).replace('level_', ''), 10);
+                    if (!Number.isNaN(idNum)) {
+                        const sec = rec.bestTimeMs / 1000;
+                        if (!this.progress[idNum] || sec < this.progress[idNum].bestTime) {
+                            this.progress[idNum] = { bestTime: sec };
+                        }
+                    }
+                } else if (rec.mode === 'INFINITY' && rec.bestScore > this.endlessBestDistance) {
+                    this.endlessBestDistance = rec.bestScore;
+                    this._saveSetting('gs_endless_best', this.endlessBestDistance);
+                } else if (rec.mode === 'GRAVITY_SHIFT' && rec.bestTimeMs) {
+                    const sec = rec.bestTimeMs / 1000;
+                    const prev = this.puzzleProgress[rec.levelKey];
+                    if (!prev || sec < prev.bestTime) {
+                        this.puzzleProgress[rec.levelKey] = { bestTime: sec, coins: rec.bestCoins || 0 };
+                    }
+                }
+            }
+            this.quizManager?.syncFromAccountRecords(records);
+        }
+        this._refreshAccountSummaries();
+    }
+
+    _refreshAccountSummaries() {
+        this.ui.updateAccountUI({
+            user: this.account.user,
+            progressMap: this.progress,
+            puzzleProgress: this.puzzleProgress,
+            endlessBest: this.endlessBestDistance,
+        });
+    }
+
+    _syncProfileToAccount() {
+        if (!this.account.isSignedIn()) return;
+        this.account.updateProfile({
+            explorerName: this.player.customization.name,
+            suitColor: this.player.customization.suitColor,
+            visorFinish: this.player.customization.visorFinish,
+            trimColor: this.player.customization.trimColor,
+            settings: {
+                characterId: this.player.customization.characterId || 'SPRINTER',
+                quality: this._loadStringSetting('gs_quality', 'HIGH'),
+                musicVol: this.audio.musicVolume,
+                sfxVol: this.audio.sfxVolume,
+                voiceVol: this.audio.voice.volume,
+                musicMuted: this.audio.musicMuted,
+                sfxMuted: this.audio.sfxMuted,
+                voiceMuted: this.audio.voice.muted,
+                sensScale: this.sensitivityScale,
+                viewMode: this.cameraController.mode,
+                mouseEnabled: this.mouseControlsEnabled,
+                touchMode: this.touchControls.mode,
+                orientationMode: this._loadStringSetting('gs_orientation', 'AUTO'),
+            },
+        }).catch(() => {});
+    }
+
+    async _handleRegister(creds) {
+        this.ui.clearAuthAlert();
+        const btn = document.getElementById('btn-register-submit');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Creating Account...';
+        }
+        try {
+            const res = await this.account.register(creds);
+            const devNote = res.devVerificationCode
+                ? ` [Dev Verification Code: ${res.devVerificationCode}]`
+                : '';
+            const nextLabel = this.authReturnTarget === 'multiplayer'
+                ? 'Continue to Multiplayer Lobby →'
+                : 'Open Pilot Profile →';
+            this.ui.showAuthAlert(`${res.message}${devNote}`, res.mailDelivery === 'failed' ? 'error' : 'success');
+            this.ui.setVerifyBoxVisible(true, nextLabel);
+            this._syncProfileToAccount();
+        } catch (err) {
+            this.ui.showAuthAlert(err.message, 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Create Account';
+            }
+        }
+    }
+
+    async _handleLogin(creds) {
+        this.ui.clearAuthAlert();
+        const btn = document.getElementById('btn-login-submit');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Signing In...';
+        }
+        try {
+            await this.account.login(creds);
+            this.ui.setVerifyBoxVisible(false);
+            if (this.authReturnTarget === 'multiplayer') {
+                await this._openMultiplayerScreen();
+            } else {
+                await this._openProfileScreen();
+            }
+        } catch (err) {
+            this.ui.showAuthAlert(err.message, 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Sign In';
+            }
+        }
+    }
+
+    async _handleForgotPassword(email) {
+        this.ui.clearAuthAlert();
+        try {
+            const res = await this.account.forgotPassword(email);
+            const devNote = res.devResetCode ? ` [Dev Reset Code: ${res.devResetCode}]` : '';
+            this.ui.showAuthAlert(`${res.message}${devNote}`, 'success');
+            const resetEmail = document.getElementById('reset-email');
+            if (resetEmail && !resetEmail.value) resetEmail.value = email;
+        } catch (err) {
+            this.ui.showAuthAlert(err.message, 'error');
+        }
+    }
+
+    async _handleResetPassword(payload) {
+        this.ui.clearAuthAlert();
+        try {
+            const res = await this.account.resetPassword(payload);
+            this.ui.setAuthTab('login');
+            this.ui.showAuthAlert(res.message, 'success');
+        } catch (err) {
+            this.ui.showAuthAlert(err.message, 'error');
+        }
+    }
+
+    async _handleVerifyEmail(code) {
+        const email = this.account.user?.email || document.getElementById('reg-email')?.value || '';
+        const onProfile = !document.getElementById('screen-profile')?.classList.contains('hidden');
+        const report = (msg, type) => {
+            this.ui.showAuthAlert(msg, type);
+            if (onProfile) this.ui.showProfileVerifyAlert(msg, type);
+        };
+        if (!email) {
+            report('Sign in or register first before verifying email.', 'error');
+            return;
+        }
+        try {
+            const res = await this.account.verifyEmail({ email, code });
+            report(res.message, 'success');
+            this.ui.setVerifyBoxVisible(false);
+            if (onProfile) {
+                await this._openProfileScreen();
+            } else if (this.authReturnTarget === 'multiplayer') {
+                await this._openMultiplayerScreen();
+            }
+        } catch (err) {
+            report(err.message, 'error');
+        }
+    }
+
+    async _handleResendVerification() {
+        const onProfile = !document.getElementById('screen-profile')?.classList.contains('hidden');
+        const report = (msg, type) => {
+            this.ui.showAuthAlert(msg, type);
+            if (onProfile) this.ui.showProfileVerifyAlert(msg, type);
+        };
+        try {
+            const res = await this.account.resendVerification();
+            const devNote = res.devVerificationCode ? ` [Dev Code: ${res.devVerificationCode}]` : '';
+            report(`${res.message}${devNote}`, 'success');
+        } catch (err) {
+            report(err.message, 'error');
+        }
+    }
+
+    async _handleLogout() {
+        this.multiplayer.disconnect(true);
+        await this.account.logout();
+        this.ui.showScreen('mainMenu');
+    }
+
+    async _handleOfflineSignIn() {
+        const suggested = this.player.customization?.name || 'Explorer';
+        const res = this.account.signInOffline(suggested);
+        if (res?.authenticated) {
+            this.ui.setVerifyBoxVisible(false);
+            this._syncProfileToAccount();
+            await this._openProfileScreen();
+            this.ui.showAuthAlert('Signed in with Offline Local Pilot (no server required).', 'success');
+        }
+    }
+
+    async _handleGoogleSignIn() {
+        this.ui.clearAuthAlert();
+        const providers = await this.account.getAuthProviders();
+        if (providers.offline) {
+            this.ui.showAuthAlert(
+                'No online server connected — using Offline Local Pilot mode. Set an Online Server URL in Settings to use Google Sign-In.',
+                'info'
+            );
+            this.ui.el.authDevGoogleBox?.classList.remove('hidden');
+            return;
+        }
+        if (providers.googleConfigured && providers.googleClientId) {
+            try {
+                if (!window.google?.accounts?.id) {
+                    await new Promise((resolve, reject) => {
+                        const s = document.createElement('script');
+                        s.src = 'https://accounts.google.com/gsi/client';
+                        s.async = true;
+                        s.defer = true;
+                        s.onload = resolve;
+                        s.onerror = () => reject(new Error('Could not load Google Sign-In script.'));
+                        document.head.appendChild(s);
+                    });
+                }
+                window.google.accounts.id.initialize({
+                    client_id: providers.googleClientId,
+                    callback: async (response) => {
+                        try {
+                            await this.account.googleSignIn({ idToken: response.credential });
+                            this.ui.setVerifyBoxVisible(false);
+                            if (this.authReturnTarget === 'multiplayer') await this._openMultiplayerScreen();
+                            else await this._openProfileScreen();
+                        } catch (err) {
+                            this.ui.showAuthAlert(err.message, 'error');
+                        }
+                    },
+                });
+                window.google.accounts.id.prompt();
+                return;
+            } catch (err) {
+                this.ui.showAuthAlert(err.message, 'error');
+                return;
+            }
+        }
+        if (providers.devGoogleEnabled) {
+            this.ui.el.authDevGoogleBox?.classList.remove('hidden');
+            this.ui.showAuthAlert('Local Dev Mode: enter a test Google email below (set GOOGLE_CLIENT_ID in .env for real Google OAuth).', 'info');
+            return;
+        }
+        this.ui.showAuthAlert('Google Sign-In is not configured on this server yet.', 'error');
+    }
+
+    async _handleDevGoogleSubmit({ devEmail, devName }) {
+        this.ui.clearAuthAlert();
+        try {
+            await this.account.googleSignIn({ devEmail, devName });
+            this.ui.el.authDevGoogleBox?.classList.add('hidden');
+            this.ui.setVerifyBoxVisible(false);
+            if (this.authReturnTarget === 'multiplayer') {
+                await this._openMultiplayerScreen();
+            } else {
+                await this._openProfileScreen();
+            }
+        } catch (err) {
+            this.ui.showAuthAlert(err.message, 'error');
+        }
+    }
+
+    async _handleDeleteAccount() {
+        const ok = window.confirm(
+            'Permanently delete your Gravity Shift account and all saved records? This cannot be undone.'
+        );
+        if (!ok) return;
+        try {
+            this.multiplayer.disconnect(true);
+            await this.account.deleteAccount();
+            this.ui.showScreen('mainMenu');
+            this.ui.showBanner('ACCOUNT DELETED', '#f87171', 2.0);
+        } catch (err) {
+            this.ui.showAuthAlert(err.message, 'error');
+        }
+    }
+
+    async _createPhonePairingSession() {
+        try {
+            this.ui.setPhonePairStatus(false, 'Generating secure QR & pairing session...');
+            const data = await this.phoneController.createPairingSession();
+            this.ui.renderPhonePairing(data);
+        } catch (err) {
+            this.ui.setPhonePairStatus(false, `Pairing setup failed: ${err.message}`);
+        }
+    }
+
+    async _openProfileScreen() {
+        if (!this.account.isSignedIn()) {
+            this.ui.setAuthTab('login');
+            this.ui.showScreen('auth');
+            return;
+        }
+        try {
+            const data = await this.account.fetchFullProfile();
+            this.ui.renderProfile(data);
+            this.ui.showScreen('profile');
+        } catch {
+            this.ui.setAuthTab('login');
+            this.ui.showScreen('auth');
+        }
+    }
+
+    async _openMultiplayerScreen() {
+        this.audio.unlock();
+        if (!this.account.isSignedIn()) {
+            this.authReturnTarget = 'multiplayer';
+            this.ui.setAuthTab('login');
+            this.ui.showAuthAlert('Sign in or create an explorer account to join 4-player online races.', 'info');
+            this.ui.showScreen('auth');
+            return;
+        }
+        this.state = 'MP_LOBBY';
+        this.ui.showMpAlert('');
+        this.ui.renderMultiplayerLobby(this.multiplayer.room, this.multiplayer.youUserId);
+        this.ui.showScreen('multiplayer');
+        await this._mpRefreshRooms();
+    }
+
+    async _mpRefreshRooms() {
+        try {
+            const rooms = await this.multiplayer.listRooms();
+            this.ui.renderPublicRooms(rooms);
+        } catch (err) {
+            this.ui.showMpAlert(err.message, 'error');
+        }
+    }
+
+    async _mpQuickMatch(trackMode = 'BASIC') {
+        this.ui.showMpAlert('');
+        try {
+            const room = await this.multiplayer.quickMatch(trackMode);
+            this.ui.renderMultiplayerLobby(room, this.multiplayer.youUserId);
+        } catch (err) {
+            this.ui.showMpAlert(err.message, 'error');
+        }
+    }
+
+    async _mpHostRoom(trackMode = 'SPEEDWAY') {
+        this.ui.showMpAlert('');
+        try {
+            const room = await this.multiplayer.createRoom(false, trackMode, 4);
+            this.ui.renderMultiplayerLobby(room, this.multiplayer.youUserId);
+        } catch (err) {
+            this.ui.showMpAlert(err.message, 'error');
+        }
+    }
+
+    async _mpJoinRoom(code) {
+        this.ui.showMpAlert('');
+        try {
+            const room = await this.multiplayer.joinRoom(code);
+            this.ui.renderMultiplayerLobby(room, this.multiplayer.youUserId);
+        } catch (err) {
+            this.ui.showMpAlert(err.message, 'error');
+        }
+    }
+
+    _enterMultiplayerCourse(room, waitForGo = true) {
+        const me = room?.players?.find((p) => p.userId === this.multiplayer.youUserId);
+        const slot = me ? me.slot : 0;
+        const trackMode = room?.trackMode || 'SPEEDWAY';
+        const trackSeed = room?.trackSeed ?? null;
+        const isFin = room?.isFinite !== false;
+        const course = this.levelManager.loadMultiplayerCourse(slot, trackMode, trackSeed);
+        this.particles.clear();
+        this.remotePlayers.clear();
+        this.environment.setPlayableBounds(isFin ? this.levelManager.bounds : null);
+        this.checkpointManager.load(
+            course.spawn,
+            course.initialGravity,
+            isFin ? (course.checkpoints || []) : [],
+            isFin ? (course.goal || null) : null
+        );
+        this.player.spawn(
+            new THREE.Vector3(...course.spawn),
+            course.initialGravity,
+            this.levelManager.getNextRouteTarget()
+        );
+        this.lastSafePos = new THREE.Vector3(...course.spawn);
+        this.lastSafeGravity = course.initialGravity;
+        this.cameraController.reset(this.player, true);
+
+        this.levelElapsed = 0;
+        this.deaths = 0;
+        this.deathTimer = 0;
+        this.endlessDistance = 0;
+        this.endlessCoins = 0;
+        this.lastZoneType = null;
+        this._clearInputs();
+
+        this.state = waitForGo ? 'RACE_COUNTDOWN' : 'PLAYING';
+        this.ui.setLevelInfo(course);
+        this.ui.showScreen('hud');
+        this.touchControls.updateVisibility(true);
+        this.touchControls.setActiveGravity(course.initialGravity);
+        this.remotePlayers.syncPlayers(room?.players || [], this.multiplayer.youUserId, isFin);
+        this.ui.updateMultiplayerHUD(room?.players || [], this.multiplayer.youUserId, isFin);
+    }
+
+    _handleMultiplayerFinished(msg) {
+        this.state = 'COMPLETE';
+        this._clearInputs();
+        this.exitPointerLock();
+        this.touchControls.updateVisibility(false);
+        this.ui.setPointerLockHint(false, false);
+        this.ui.showMultiplayerCountdown(null);
+        this.remotePlayers.clear();
+
+        if (msg.winnerUserId === this.multiplayer.youUserId) {
+            this.audio.playLevelComplete();
+        this.audio.setIntensity('VICTORY');
+        }
+        this.audio.setIntensity('VICTORY');
+        this.account.restoreSession().catch(() => {});
+        this.ui.showMultiplayerResults({
+            room: msg.room,
+            youUserId: this.multiplayer.youUserId,
+            reason: msg.reason,
+        });
+        this.multiplayer.disconnect(true);
+    }
+
+    _loadSetting(key, fallback) {
+        try {
+            const val = parseFloat(localStorage.getItem(key));
+            return Number.isNaN(val) ? fallback : val;
+        } catch {
+            return fallback;
+        }
+    }
+
+    _loadStringSetting(key, fallback) {
+        try {
+            return localStorage.getItem(key) || fallback;
+        } catch {
+            return fallback;
+        }
+    }
+
+    _loadJsonSetting(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+        } catch {
+            return fallback;
+        }
+    }
+
+    setQualityMode(quality) {
+        const q = quality === 'LOW' || quality === 'MEDIUM' ? quality : 'HIGH';
+        const dpr = q === 'LOW' ? 1.0 : (q === 'MEDIUM' ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2.0));
+        this.renderer.setPixelRatio(dpr);
+        this.renderer.shadowMap.enabled = q !== 'LOW';
+        this.postProcessor.setQuality(q);
+        this.postProcessor.resize(window.innerWidth, window.innerHeight);
+        this.environment.setQuality(q);
+        this.particles.setQuality(q);
+        this.ui.setQuality(q);
+        try {
+            localStorage.setItem('gs_quality', q);
+        } catch {
+            // Ignore
+        }
+    }
+
+    setPlayerCustomization(patch, syncCloud = true) {
+        this.player.applyCustomization(patch);
+        this.ui.initCustomization(this.player.customization);
+        try {
+            localStorage.setItem('gs_player_custom', JSON.stringify(this.player.customization));
+        } catch {
+            // Ignore
+        }
+    }
+
+    setCameraViewMode(mode, showBanner = true) {
+        const applied = this.cameraController.setMode(mode);
+        this.player.setFirstPersonMode(applied === 'FIRST_PERSON');
+        this.ui.setViewMode(applied);
+        try {
+            localStorage.setItem('gs_camera_mode', applied);
+        } catch {
+            // Ignore
+        }
+        if (showBanner && this.state === 'PLAYING') {
+            this.ui.showBanner(
+                applied === 'FIRST_PERSON' ? 'CAMERA: FIRST PERSON' : 'CAMERA: THIRD PERSON',
+                '#34d399',
+                1.2
+            );
+        }
+    }
+
+    toggleCameraViewMode() {
+        const next = this.cameraController.mode === 'THIRD_PERSON' ? 'FIRST_PERSON' : 'THIRD_PERSON';
+        this.setCameraViewMode(next, true);
+    }
+
+    setMouseControlsEnabled(enabled) {
+        this.mouseControlsEnabled = Boolean(enabled);
+        this.cameraController.setAutoAlign(!this.mouseControlsEnabled);
+        this.ui.setMouseControls(this.mouseControlsEnabled);
+        if (!this.mouseControlsEnabled) {
+            this.exitPointerLock();
+            this.isDraggingLook = false;
+        }
+        try {
+            localStorage.setItem('gs_mouse_look', this.mouseControlsEnabled ? 'ON' : 'OFF');
+        } catch {
+            // Ignore
+        }
+        this.ui.setPointerLockHint(
+            document.pointerLockElement === this.canvas,
+            this.state === 'PLAYING',
+            this.mouseControlsEnabled,
+            this.touchControls ? this.touchControls.isActive() : false
+        );
+    }
+
+    setTouchControlsMode(mode) {
+        this.touchControls.setMode(mode);
+        this.ui.setTouchMode(mode);
+        try {
+            localStorage.setItem('gs_touch_mode', mode);
+        } catch {
+            // Ignore
+        }
+        this.touchControls.updateVisibility(this.state === 'PLAYING');
+        this.ui.setPointerLockHint(
+            document.pointerLockElement === this.canvas,
+            this.state === 'PLAYING',
+            this.mouseControlsEnabled,
+            this.touchControls.isActive()
+        );
+    }
+
+    setOrientationMode(mode) {
+        const clean = mode === 'LANDSCAPE' || mode === 'PORTRAIT' ? mode : 'AUTO';
+        this.ui.setOrientationMode(clean);
+        try {
+            localStorage.setItem('gs_orientation', clean);
+        } catch {
+            // Ignore
+        }
+        try {
+            if (window.AndroidBridge && typeof window.AndroidBridge.setOrientation === 'function') {
+                window.AndroidBridge.setOrientation(clean);
+            } else if (screen.orientation) {
+                if (clean === 'LANDSCAPE' && screen.orientation.lock) {
+                    screen.orientation.lock('landscape').catch(() => {});
+                } else if (clean === 'PORTRAIT' && screen.orientation.lock) {
+                    screen.orientation.lock('portrait').catch(() => {});
+                } else if (clean === 'AUTO' && screen.orientation.unlock) {
+                    screen.orientation.unlock();
+                }
+            }
+        } catch {
+            // Ignore unsupported orientation lock in desktop browsers
+        }
+    }
+
+    _saveSetting(key, val) {
+        try {
+            localStorage.setItem(key, String(val));
+        } catch {
+            // Ignore
+        }
+    }
+
+    _loadProgress() {
+        try {
+            return JSON.parse(localStorage.getItem('gs_progress') || '{}');
+        } catch {
+            return {};
+        }
+    }
+
+    _loadPuzzleProgress() {
+        try {
+            return JSON.parse(localStorage.getItem('gs_puzzle_progress') || '{}');
+        } catch {
+            return {};
+        }
+    }
+
+    _savePuzzleRecord(arenaId, time, coins = 0) {
+        const prev = this.puzzleProgress[arenaId];
+        if (!prev || time < prev.bestTime) {
+            this.puzzleProgress[arenaId] = { bestTime: time, coins: Math.max(prev?.coins || 0, coins) };
+            try {
+                localStorage.setItem('gs_puzzle_progress', JSON.stringify(this.puzzleProgress));
+            } catch {
+                // Ignore
+            }
+        }
+        this._refreshAccountSummaries();
+        this.account.saveRecord({
+            mode: 'GRAVITY_SHIFT',
+            levelKey: arenaId,
+            timeMs: Math.round(time * 1000),
+            coins,
+        });
+    }
+
+    _saveLevelRecord(levelId, time, coins = 0) {
+        const prev = this.progress[levelId];
+        if (!prev || time < prev.bestTime) {
+            this.progress[levelId] = { bestTime: time };
+            try {
+                localStorage.setItem('gs_progress', JSON.stringify(this.progress));
+            } catch {
+                // Ignore
+            }
+        }
+        this._refreshAccountSummaries();
+        this.account.saveRecord({
+            mode: 'CAMPAIGN',
+            levelKey: `level_${levelId}`,
+            timeMs: Math.round(time * 1000),
+            coins,
+        });
+    }
+
+    resetLocalTestProgress() {
+        this.progress = {};
+        this.puzzleProgress = {};
+        this.endlessBestDistance = 0;
+        this.quizManager?.resetLocalMastery();
+        try {
+            localStorage.removeItem('gs_progress');
+            localStorage.removeItem('gs_puzzle_progress');
+            localStorage.removeItem('gs_endless_best');
+        } catch {
+            // Ignore
+        }
+        this._refreshAccountSummaries();
+        this.audio.playMenuClick();
+    }
+
+    _loadPreviewScene() {
+        const lvl = this.levelManager.loadLevel(0);
+        this.environment.setPlayableBounds(null);
+        this.checkpointManager.load(lvl.spawn, lvl.initialGravity, lvl.checkpoints, lvl.goal);
+        this.player.spawn(
+            new THREE.Vector3(...lvl.spawn),
+            lvl.initialGravity,
+            this.levelManager.getNextRouteTarget()
+        );
+        this.cameraController.reset(this.player, true);
+    }
+
+    _bindInputs() {
+        window.addEventListener('resize', () => {
+            this.camera.aspect = window.innerWidth / window.innerHeight;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.postProcessor.resize(window.innerWidth, window.innerHeight);
+        });
+
+        window.addEventListener('keydown', (e) => {
+            const activeTag = document.activeElement?.tagName;
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+                return;
+            }
+            this.audio.unlock();
+            const code = e.code;
+
+            if (code === 'Escape' || code === 'KeyP') {
+                if (this.state === 'PLAYING') {
+                    this.pauseGame();
+                } else if (this.state === 'PAUSED') {
+                    this.resumeGame();
+                }
+                return;
+            }
+
+            if (code === 'KeyR' && this.state === 'PLAYING') {
+                this.restartLevel();
+                return;
+            }
+
+            if (code === 'KeyV' && !e.repeat && this.state === 'PLAYING') {
+                this.toggleCameraViewMode();
+                return;
+            }
+
+            if (this.state !== 'PLAYING') return;
+
+            if (code === 'KeyW' || code === 'ArrowUp') this.input.forward = true;
+            if (code === 'KeyS' || code === 'ArrowDown') this.input.backward = true;
+            if (code === 'KeyA' || code === 'ArrowLeft') this.input.left = true;
+            if (code === 'KeyD' || code === 'ArrowRight') this.input.right = true;
+            if (code === 'ShiftLeft' || code === 'ShiftRight') this.input.sprint = true;
+
+            if (code === 'Space') {
+                e.preventDefault();
+                if (!e.repeat) this.player.queueJump();
+            }
+
+            if (code === 'KeyE' && !e.repeat) {
+                this._tryActivateSwitch();
+            }
+
+            if (!e.repeat) {
+                const manualMap = {
+                    Digit1: 'DOWN',
+                    Digit2: 'UP',
+                    Digit3: 'LEFT',
+                    Digit4: 'RIGHT',
+                    Digit5: 'FORWARD',
+                    Digit6: 'BACKWARD',
+                };
+                if (manualMap[code]) {
+                    this.triggerManualGravity(manualMap[code]);
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            if (code === 'KeyW' || code === 'ArrowUp') this.input.forward = false;
+            if (code === 'KeyS' || code === 'ArrowDown') this.input.backward = false;
+            if (code === 'KeyA' || code === 'ArrowLeft') this.input.left = false;
+            if (code === 'KeyD' || code === 'ArrowRight') this.input.right = false;
+            if (code === 'ShiftLeft' || code === 'ShiftRight') this.input.sprint = false;
+            if (code === 'Space') this.player.releaseJump();
+        });
+
+        this.canvas.addEventListener('click', () => {
+            this.audio.unlock();
+            if (
+                this.mouseControlsEnabled &&
+                !this.touchControls.isActive() &&
+                this.state === 'PLAYING' &&
+                document.pointerLockElement !== this.canvas
+            ) {
+                this.canvas.requestPointerLock?.();
+            }
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            const locked = document.pointerLockElement === this.canvas;
+            this.ui.setPointerLockHint(
+                locked,
+                this.state === 'PLAYING',
+                this.mouseControlsEnabled,
+                this.touchControls.isActive()
+            );
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!this.mouseControlsEnabled || this.state !== 'PLAYING') return;
+            if (document.pointerLockElement === this.canvas) {
+                this.cameraController.rotate(e.movementX, e.movementY);
+            } else if (this.isDraggingLook) {
+                const dx = e.clientX - this.lastMouse.x;
+                const dy = e.clientY - this.lastMouse.y;
+                this.lastMouse.x = e.clientX;
+                this.lastMouse.y = e.clientY;
+                this.cameraController.rotate(dx, dy);
+            }
+        });
+
+        this.canvas.addEventListener('mousedown', (e) => {
+            if (!this.mouseControlsEnabled || this.state !== 'PLAYING') return;
+            this.isDraggingLook = true;
+            this.lastMouse.x = e.clientX;
+            this.lastMouse.y = e.clientY;
+        });
+
+        window.addEventListener('mouseup', () => {
+            this.isDraggingLook = false;
+        });
+
+        window.addEventListener(
+            'touchstart',
+            () => {
+                this.audio.unlock();
+            },
+            { passive: true }
+        );
+        window.addEventListener(
+            'pointerdown',
+            () => {
+                this.audio.unlock();
+            },
+            { passive: true }
+        );
+    }
+
+    _clearInputs() {
+        this.input.forward = false;
+        this.input.backward = false;
+        this.input.left = false;
+        this.input.right = false;
+        this.input.sprint = false;
+        this.isDraggingLook = false;
+        this.touchControls?.resetState();
+    }
+
+    exitPointerLock() {
+        if (document.pointerLockElement === this.canvas) {
+            document.exitPointerLock?.();
+        }
+    }
+
+    startLevel(index) {
+        this.remotePlayers.clear();
+        const level = this.levelManager.loadLevel(index);
+        this.particles.clear();
+        this.environment.setPlayableBounds(this.levelManager.bounds);
+        this.checkpointManager.load(level.spawn, level.initialGravity, level.checkpoints, level.goal);
+        this.player.spawn(
+            new THREE.Vector3(...level.spawn),
+            level.initialGravity,
+            this.levelManager.getNextRouteTarget()
+        );
+        this.cameraController.reset(this.player, true);
+
+        this.levelElapsed = 0;
+        this.deaths = 0;
+        this.deathTimer = 0;
+        this.lastZoneType = null;
+        this._clearInputs();
+
+        this.state = 'PLAYING';
+        this.audio.setIntensity('ACTIVE');
+        this.audio.setIntensity('ACTIVE');
+        this.ui.setLevelInfo(level);
+        this.ui.showScreen('hud');
+        this.touchControls.updateVisibility(true);
+        this.ui.setPointerLockHint(
+            document.pointerLockElement === this.canvas,
+            true,
+            this.mouseControlsEnabled,
+            this.touchControls.isActive()
+        );
+        this.ui.showBanner(`LEVEL ${level.id}: ${level.name.toUpperCase()}`, '#34d399', 2.0);
+    }
+
+    startInfinity() {
+        const level = this.levelManager.loadEndless();
+        this.particles.clear();
+        this.environment.setPlayableBounds(null);
+        this.checkpointManager.load(level.spawn, level.initialGravity, [], null);
+        this.player.spawn(
+            new THREE.Vector3(...level.spawn),
+            level.initialGravity,
+            this.levelManager.getNextRouteTarget()
+        );
+        this.cameraController.reset(this.player, true);
+
+        this.levelElapsed = 0;
+        this.deaths = 0;
+        this.deathTimer = 0;
+        this.endlessDistance = 0;
+        this.endlessCoins = 0;
+        this.lastZoneType = null;
+        this._clearInputs();
+
+        this.state = 'PLAYING';
+        this.audio.setIntensity('ACTIVE');
+        this.audio.setIntensity('ACTIVE');
+        this.ui.setLevelInfo(level);
+        this.ui.showScreen('hud');
+        this.touchControls.updateVisibility(true);
+        this.ui.setPointerLockHint(
+            document.pointerLockElement === this.canvas,
+            true,
+            this.mouseControlsEnabled,
+            this.touchControls.isActive()
+        );
+        this.ui.showBanner('INFINITY MODE — 1 LIFE ONLY', '#fbbf24', 2.2);
+    }
+
+    startPuzzle(index) {
+        this.remotePlayers.clear();
+        const arena = this.levelManager.loadPuzzleArena(index);
+        this.particles.clear();
+        this.environment.setPlayableBounds(this.levelManager.bounds);
+        this.checkpointManager.load(arena.spawn, arena.initialGravity, arena.checkpoints, arena.goal);
+        this.player.spawn(
+            new THREE.Vector3(...arena.spawn),
+            arena.initialGravity,
+            this.levelManager.getNextRouteTarget()
+        );
+        this.cameraController.reset(this.player, true);
+
+        this.levelElapsed = 0;
+        this.deaths = 0;
+        this.deathTimer = 0;
+        this.lastZoneType = null;
+        this._clearInputs();
+
+        this.state = 'PLAYING';
+        this.audio.setIntensity('ACTIVE');
+        this.audio.setIntensity('ACTIVE');
+        this.ui.setLevelInfo(arena);
+        this.ui.showScreen('hud');
+        this.touchControls.updateVisibility(true);
+        this.ui.setPointerLockHint(
+            document.pointerLockElement === this.canvas,
+            true,
+            this.mouseControlsEnabled,
+            this.touchControls.isActive()
+        );
+        this.ui.showBanner(`GRAVITY SHIFT ${arena.num}: ${arena.name.toUpperCase()}`, '#2dd4bf', 2.0);
+    }
+
+    restartLevel() {
+        if (this.levelManager.isEndless) {
+            this.startInfinity();
+        } else if (this.levelManager.isPuzzle) {
+            this.startPuzzle(this.levelManager.puzzleIndex);
+        } else if (this.levelManager.isMultiplayer) {
+            // In online race, R safely returns player to their latest checkpoint rather than leaving race
+            this._respawnAtCheckpoint();
+        } else {
+            this.startLevel(this.levelManager.currentIndex);
+        }
+    }
+
+    pauseGame() {
+        if (this.state !== 'PLAYING') return;
+        this.state = 'PAUSED';
+        this.audio.setIntensity('MENU');
+        this._clearInputs();
+        this.exitPointerLock();
+        this.touchControls.updateVisibility(false);
+        this.ui.setPointerLockHint(false, false);
+        this.ui.showHudAndOverlay('pause');
+    }
+
+    resumeGame() {
+        if (this.state !== 'PAUSED') return;
+        this.state = 'PLAYING';
+        this.audio.setIntensity('ACTIVE');
+        this.ui.showScreen('hud');
+        this.touchControls.updateVisibility(true);
+        this.ui.setPointerLockHint(
+            document.pointerLockElement === this.canvas,
+            true,
+            this.mouseControlsEnabled,
+            this.touchControls.isActive()
+        );
+    }
+
+    returnToMainMenu() {
+        if (this.multiplayer.room) {
+            this.multiplayer.leaveRoom();
+        }
+        this.remotePlayers.clear();
+        this.ui.showMultiplayerCountdown(null);
+        this.state = 'MENU';
+        this.audio.setIntensity('MENU');
+        this._clearInputs();
+        this.exitPointerLock();
+        this.touchControls.updateVisibility(false);
+        this.ui.setPointerLockHint(false, false);
+        this._loadPreviewScene();
+        this._refreshAccountSummaries();
+        this.ui.showScreen('mainMenu');
+    }
+
+    _tryActivateSwitch() {
+        const nearest = this.levelManager.getNearestSwitch(this.player.getCenter());
+        if (nearest && nearest.trigger()) {
+            this.applyGravityShift(nearest.directionId, nearest.position);
+            return;
+        }
+        const cycle = ['DOWN', 'UP', 'LEFT', 'RIGHT', 'FORWARD', 'BACKWARD'];
+        const idx = cycle.indexOf(this.player.gravity.directionId);
+        const nextDir = cycle[(idx + 1) % cycle.length];
+        this.triggerManualGravity(nextDir);
+    }
+
+    triggerManualGravity(directionId) {
+        if (!GRAVITY_DIRECTIONS[directionId] || this.manualShiftCooldown > 0) return false;
+        this.manualShiftCooldown = 0.06;
+        return this.applyGravityShift(directionId, this.player.getCenter());
+    }
+
+    applyGravityShift(directionId, effectPos = null) {
+        const flipAxis = this.cameraController.getMovementBasis().forward;
+        const changed = this.player.setGravityDirection(directionId, flipAxis);
+        this.levelManager.setCubeGravity(directionId);
+
+        if (changed) {
+            const meta = GRAVITY_DIRECTIONS[directionId];
+            this.touchControls?.setActiveGravity(directionId);
+            this.audio.playGravitySwitch(directionId);
+            const origin = effectPos || this.player.getCenter();
+            this.particles.emitBurst(origin, meta.color, 24, 7.5, 0.16, 0.55);
+            this.particles.emitRing(origin, meta.up, meta.color, 4.0, 0.48);
+            this.ui.showBanner(`GRAVITY → ${meta.label} (${meta.blockName})`, meta.cssColor, 1.35);
+        }
+        return changed;
+    }
+
+    _handlePowerUpCollected(pu) {
+        if (!pu) return;
+        this.player.applyPowerUp(pu.type);
+        this.audio.playCheckpoint();
+        this.particles.emitBurst(pu.position, pu.meta.color, 26, 7.0, 0.16, 0.6);
+        this.particles.emitRing(pu.position, this.player.gravity.getTargetUp(), pu.meta.color, 3.6, 0.45);
+        this.ui.showBanner(`${pu.meta.label} — ${pu.meta.desc}`, pu.meta.cssColor, 1.8);
+    }
+
+    triggerDeath(reason = 'OUT OF BOUNDS') {
+        if (this.state !== 'PLAYING') return;
+        const absorbed = this.player.tryAbsorbHazardHit(reason);
+        if (absorbed) {
+            if (absorbed === 'SHIELD' || absorbed === 'TITAN_GUARD') {
+                const label = absorbed === 'SHIELD' ? 'SHIELD ABSORBED HAZARD!' : 'TITAN GUARD DEFLECTED HAZARD!';
+                this.audio.playBounce();
+                this.particles.emitBurst(this.player.getCenter(), 0x38bdf8, 24, 7.0, 0.16, 0.55);
+                this.particles.emitRing(this.player.getCenter(), this.player.gravity.getTargetUp(), 0x38bdf8, 3.6, 0.45);
+                this.ui.showBanner(label, '#38bdf8', 1.4);
+            }
+            return;
+        }
+        const isFiniteMp = this.levelManager.isMultiplayer && !this.levelManager.isEndless;
+        this.state = 'DEAD';
+        this.deaths += 1;
+        this.deathTimer = isFiniteMp ? 1.5 : 0.72;
+        this.lastDeathReason = reason;
+        this._clearInputs();
+
+        if (this.levelManager.isMultiplayer) {
+            this.multiplayer.sendPlayerDied(reason);
+        }
+
+        this.audio.playDeath();
+        this.ui.triggerDeathFlash();
+        const suffix = this.levelManager.isEndless
+            ? 'RUN ENDED'
+            : (isFiniteMp ? 'RESPAWNING IN 1.5s...' : 'RESPAWNING');
+        this.ui.showBanner(`${reason} — ${suffix}`, '#f87171', isFiniteMp ? 1.5 : 1.2);
+        this.particles.emitBurst(this.player.getCenter(), 0xf87171, 28, 7.0, 0.16, 0.65);
+    }
+
+    _endEndlessRun() {
+        this.state = 'COMPLETE';
+        this._clearInputs();
+        this.exitPointerLock();
+        this.touchControls.updateVisibility(false);
+        this.ui.setPointerLockHint(false, false);
+
+        if (this.endlessDistance > this.endlessBestDistance) {
+            this.endlessBestDistance = this.endlessDistance;
+            this._saveSetting('gs_endless_best', this.endlessBestDistance);
+        }
+        this._refreshAccountSummaries();
+        this.account.saveRecord({
+            mode: 'INFINITY',
+            levelKey: 'endless',
+            score: this.endlessDistance,
+            coins: this.endlessCoins,
+        });
+
+        this.ui.showEndlessGameOver({
+            reason: this.lastDeathReason,
+            distance: this.endlessDistance,
+            bestDistance: this.endlessBestDistance,
+            coins: this.endlessCoins,
+            time: this.levelElapsed,
+        });
+    }
+
+    _respawnAtCheckpoint() {
+        this.levelManager.resetDynamicObjects();
+        const useSafeSpot = this.levelManager.isMultiplayer && !this.levelManager.isEndless && this.lastSafePos;
+        const targetPos = useSafeSpot ? this.lastSafePos : this.checkpointManager.respawnPosition;
+        const targetGrav = useSafeSpot ? (this.lastSafeGravity || this.checkpointManager.respawnGravity) : this.checkpointManager.respawnGravity;
+        this.levelManager.syncRouteToPosition(targetPos);
+        this.player.spawn(
+            targetPos,
+            targetGrav,
+            this.levelManager.getNextRouteTarget()
+        );
+        this.touchControls?.setActiveGravity(targetGrav);
+        this.cameraController.reset(this.player, true);
+        if (this.levelManager.isMultiplayer && !this.levelManager.isEndless) {
+            if (!this._mpQuat) this._mpQuat = new THREE.Quaternion();
+            this.player.visualRoot.getWorldQuaternion(this._mpQuat);
+            this.multiplayer.sendPlayerState({
+                pos: this.player.position,
+                quat: this._mpQuat,
+                gravity: targetGrav,
+                respawn: true,
+            });
+        }
+        this.state = 'PLAYING';
+        this.audio.setIntensity('ACTIVE');
+    }
+
+    _completeLevel() {
+        if (this.state !== 'PLAYING') return;
+        this.state = 'COMPLETE';
+        this._clearInputs();
+        this.exitPointerLock();
+        this.touchControls.updateVisibility(false);
+        this.ui.setPointerLockHint(false, false);
+
+        this.audio.playLevelComplete();
+        this.audio.setIntensity('VICTORY');
+        const pos = this.player.getCenter();
+        this.particles.emitBurst(pos, 0x4ade80, 32, 8.5, 0.18, 0.85);
+        this.particles.emitRing(pos, this.player.gravity.getTargetUp(), 0x38bdf8, 5.2, 0.6);
+
+        const level = this.levelManager.currentLevel;
+        const collectedCount = this.levelManager.coinController.collectedCount;
+        if (this.levelManager.isPuzzle) {
+            this._savePuzzleRecord(level.id, this.levelElapsed, collectedCount);
+            this.ui.showLevelComplete({
+                level,
+                time: this.levelElapsed,
+                deaths: this.deaths,
+                coinText: this.levelManager.coinController.getStatusText(),
+                hasNextLevel: this.levelManager.puzzleIndex < this.levelManager.getPuzzleArenaCount() - 1,
+            });
+            return;
+        }
+        this._saveLevelRecord(level.id, this.levelElapsed, collectedCount);
+
+        this.ui.showLevelComplete({
+            level,
+            time: this.levelElapsed,
+            deaths: this.deaths,
+            coinText: this.levelManager.coinController.getStatusText(),
+            hasNextLevel: this.levelManager.currentIndex < this.levelManager.getLevelCount() - 1,
+        });
+    }
+
+    _loop(now) {
+        if (this._stopped || this._suspended) {
+            this._rafId = null;
+            return;
+        }
+        this._rafId = requestAnimationFrame((t) => this._loop(t));
+
+        const rawDt = (now - this.lastFrameTime) / 1000;
+        this.lastFrameTime = now;
+        const dt = Math.min(0.05, Math.max(0, rawDt));
+        this.totalElapsed += dt;
+
+        this.ui.updateTimers(dt);
+        this.particles.update(dt);
+
+        if (this.state === 'MENU' || this.state === 'CUSTOMIZE' || this.state === 'MP_LOBBY') {
+            this.levelManager.update(dt, this.totalElapsed, 'DOWN');
+            this.environment.update(dt, this.totalElapsed, null);
+            this.cameraController.yaw += dt * (this.state === 'CUSTOMIZE' ? 0.55 : 0.12);
+            this.cameraController.applyCameraTransform(this.levelManager.platformController.platforms, dt);
+            this.postProcessor.render();
+            return;
+        }
+
+        if (this.state === 'RACE_COUNTDOWN') {
+            this.levelManager.update(dt, this.totalElapsed, 'DOWN');
+            this.remotePlayers.update(dt);
+            this.cameraController.update(
+                dt,
+                this.player,
+                this.levelManager.getCollidableSolids(),
+                this.levelManager.getNextRouteTarget()
+            );
+            this.environment.update(dt, this.totalElapsed, this.player.position);
+            this.postProcessor.render();
+            return;
+        }
+
+        if (this.state === 'PLAYING') {
+            this.levelElapsed += dt;
+            if (this.manualShiftCooldown > 0) this.manualShiftCooldown = Math.max(0, this.manualShiftCooldown - dt);
+            this.accumulator += dt;
+
+            while (this.accumulator >= this.fixedDt) {
+                const pCenterPre = this.player.getCenter();
+                this.levelManager.update(
+                    this.fixedDt,
+                    this.totalElapsed,
+                    this.player.gravity.directionId,
+                    this.player.position,
+                    pCenterPre,
+                    (coin) => {
+                        this.endlessCoins += 1;
+                        this.audio.playCoin();
+                        this.particles.emitBurst(coin.position, 0xfacc15, 22, 6.5, 0.14, 0.55);
+                        this.ui.showBanner(`COIN +1 (TOTAL: ${this.endlessCoins})`, '#facc15', 1.2);
+                    },
+                    this.player,
+                    (pu) => this._handlePowerUpCollected(pu)
+                );
+                const camBasis = this.cameraController.getMovementBasis();
+                const guideTarget = this.levelManager.updateRoute(this.player.position);
+                const activeZone = this.levelManager.getActiveZone(pCenterPre);
+                const solids = this.levelManager.getCollidableSolids();
+                const touchMove = this.touchControls.getMovementState();
+                const phoneMove = this.phoneController.getMovementState();
+                const combinedInput = {
+                    forward: this.input.forward,
+                    backward: this.input.backward,
+                    left: this.input.left,
+                    right: this.input.right,
+                    sprint: this.input.sprint || touchMove.sprint || phoneMove.sprint,
+                    analogX: Math.max(-1, Math.min(1, (touchMove.analogX || 0) + (phoneMove.analogX || 0))),
+                    analogY: Math.max(-1, Math.min(1, (touchMove.analogY || 0) + (phoneMove.analogY || 0))),
+                };
+
+                this.player.stepPhysics(
+                    this.fixedDt,
+                    combinedInput,
+                    camBasis,
+                    solids,
+                    this.levelManager.cubes,
+                    guideTarget,
+                    activeZone
+                );
+
+                this.levelManager.checkObstacleCollisions(this.player, this.fixedDt);
+                if (this.state !== 'PLAYING') break;
+
+                if (this.levelManager.isEndless) {
+                    const dist = Math.max(0, Math.floor(1.5 - this.player.position.z));
+                    if (dist > this.endlessDistance) this.endlessDistance = dist;
+                    this.levelManager.updateEndlessSafeAnchor(
+                        this.player.position,
+                        this.player.isGrounded,
+                        this.fixedDt,
+                        this.player.gravity.directionId
+                    );
+                } else if (this.levelManager.isMultiplayer && this.player.isGrounded) {
+                    if (!this.lastSafePos) this.lastSafePos = this.player.position.clone();
+                    else this.lastSafePos.copy(this.player.position);
+                    this.lastSafeGravity = this.player.gravity.directionId;
+                }
+
+                // Boundary check — never fall or drift forward endlessly
+                if (!this.levelManager.isInsideBounds(this.player.position)) {
+                    this.triggerDeath(this.levelManager.endlessDriftOut || 'OUT OF PLAYABLE SPACE');
+                    break;
+                }
+
+                this.accumulator -= this.fixedDt;
+            }
+
+            if (this.state === 'PLAYING') {
+                // Visual-only jetpack ember trail while jump boost animation plays
+                if (this.player.jumpBoostAnim > 0.15 && Math.random() < 0.55) {
+                    const noz = this.player.getJetpackWorldPos();
+                    const downVel = this.player.gravity.getTargetUp().clone().multiplyScalar(-3.2);
+                    this.particles.emitBurst(noz, 0x38bdf8, 2, 1.4, 0.08, 0.22, downVel);
+                }
+                const pCenter = this.player.getCenter();
+                const attractRadius = this.player.magnetTimer > 0 ? 11.5 : 0;
+                if (!this.levelManager.isEndless) {
+                    this.levelManager.coinController.update(dt, this.totalElapsed, pCenter, (coin) => {
+                        this.audio.playCoin();
+                        this.particles.emitBurst(coin.position, 0xfacc15, 22, 6.5, 0.14, 0.55);
+                        this.particles.emitRing(coin.position, this.player.gravity.getTargetUp(), 0xfde047, 3.0, 0.4);
+                        const allDone = this.levelManager.coinController.areAllCollected();
+                        this.ui.showBanner(
+                            allDone
+                                ? 'ALL COINS COLLECTED — PORTAL UNLOCKED!'
+                                : `COIN COLLECTED (${this.levelManager.coinController.getStatusText()})`,
+                            allDone ? '#4ade80' : '#facc15',
+                            1.6
+                        );
+                    }, attractRadius);
+
+                    const portalUnlocked = this.levelManager.isPuzzle || this.levelManager.isMultiplayer
+                        ? true
+                        : this.levelManager.coinController.areAllCollected();
+                    this.checkpointManager.update(
+                        dt,
+                        this.totalElapsed,
+                        pCenter,
+                        (cp) => {
+                            this.audio.playCheckpoint();
+                            this.particles.emitBurst(cp.pos, 0x2dd4bf, 20, 5.5, 0.14, 0.55);
+                            this.ui.showBanner('CHECKPOINT REACHED', '#2dd4bf', 1.3);
+                        },
+                        () => {
+                            if (this.levelManager.isMultiplayer) {
+                                // Authoritative server determines winner after validating checkpoint gates + finish
+                                if (!this._mpQuat) this._mpQuat = new THREE.Quaternion();
+                                this.player.visualRoot.getWorldQuaternion(this._mpQuat);
+                                this.multiplayer.sendPlayerState({
+                                    pos: this.player.position,
+                                    quat: this._mpQuat,
+                                    gravity: this.player.gravity.directionId,
+                                });
+                            } else {
+                                this._completeLevel();
+                            }
+                        },
+                        portalUnlocked,
+                        () => {
+                            this.audio.playPortalLocked();
+                            this.ui.showBanner(
+                                `COLLECT ALL COINS FIRST (${this.levelManager.coinController.getStatusText()})`,
+                                '#f59e0b',
+                                1.8
+                            );
+                        }
+                    );
+                }
+
+                if (this.levelManager.isPuzzle) {
+                    this.ui.updatePuzzleHUD(this.levelManager.puzzleStatus);
+                    this.audio.setIntensity(this.levelManager.puzzleStatus?.isWarning ? 'DANGER' : 'ACTIVE');
+                } else {
+                    this.ui.updatePuzzleHUD(null);
+                }
+
+                if (this.levelManager.isMultiplayer) {
+                    this.remotePlayers.update(dt);
+                    if (!this._mpQuat) this._mpQuat = new THREE.Quaternion();
+                    this.player.visualRoot.getWorldQuaternion(this._mpQuat);
+                    this.multiplayer.sendPlayerState({
+                        pos: this.player.position,
+                        quat: this._mpQuat,
+                        gravity: this.player.gravity.directionId,
+                    });
+                }
+
+                const nearestSwitch = this.levelManager.getNearestSwitch(pCenter);
+                this.ui.setInteractPrompt(nearestSwitch);
+                this.touchControls.setShiftAvailable(
+                    Boolean(nearestSwitch),
+                    nearestSwitch ? nearestSwitch.meta.cssColor : '#34d399'
+                );
+
+                const currentZone = this.levelManager.getActiveZone(pCenter);
+                const curZoneType = currentZone ? currentZone.type : null;
+                if (curZoneType && curZoneType !== this.lastZoneType) {
+                    this.audio.playZoneEnter(curZoneType);
+                }
+                this.lastZoneType = curZoneType;
+
+                this.ui.updateHUD({
+                    gravityId: this.player.gravity.directionId,
+                    elapsed: this.levelElapsed,
+                    coinText: this.levelManager.isEndless
+                        ? String(this.endlessCoins)
+                        : this.levelManager.coinController.getStatusText(),
+                    checkpointText: this.levelManager.isEndless
+                        ? `${this.endlessDistance} m`
+                        : this.checkpointManager.getCheckpointStatus(),
+                    deaths: this.levelManager.isEndless ? '1 / 1' : this.deaths,
+                    activeZone: currentZone,
+                    powerUps: {
+                        hasShield: this.player.hasShield,
+                        aeroTimer: this.player.aeroTimer,
+                        magnetTimer: this.player.magnetTimer,
+                    },
+                });
+            }
+
+            this.cameraController.update(
+                dt,
+                this.player,
+                this.levelManager.getCollidableSolids(),
+                this.levelManager.getNextRouteTarget()
+            );
+            this.environment.update(dt, this.totalElapsed, this.player.position);
+        } else if (this.state === 'DEAD') {
+            this.deathTimer -= dt;
+            this.cameraController.update(
+                dt,
+                this.player,
+                this.levelManager.getCollidableSolids(),
+                this.levelManager.getNextRouteTarget()
+            );
+            this.environment.update(dt, this.totalElapsed, this.player.position);
+            if (this.deathTimer <= 0) {
+                if (this.levelManager.isEndless) {
+                    this._endEndlessRun();
+                } else {
+                    this._respawnAtCheckpoint();
+                }
+            }
+        } else {
+            this.environment.update(dt * 0.25, this.totalElapsed, this.player.position);
+        }
+
+        this.postProcessor.render();
+    }
+}

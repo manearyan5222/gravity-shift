@@ -1,0 +1,11 @@
+.env
+data/
+__pycache__/
+*.pyc
+*.keystore
+*.jks
+*.idsig
+android/build/
+android/build_release/
+android/assets/www/
+*.log
