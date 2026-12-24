@@ -84,7 +84,7 @@ def update_profile(payload: ProfileUpdatePayload, request: Request):
         settings = json.loads(existing['settings_json'] or '{}') if existing else {}
 
         if payload.explorerName is not None:
-            clean_name = payload.explorerName.strip()[:16]
+            clean_name = ''.join(ch for ch in payload.explorerName.strip() if ord(ch) >= 32 and ch not in '<>"\'')[:16]
             if clean_name:
                 explorer_name = clean_name
         if payload.suitColor is not None:
@@ -123,6 +123,10 @@ def update_profile(payload: ProfileUpdatePayload, request: Request):
                     continue
                 if k == 'characterId' and v not in valid_chars:
                     raise HTTPException(status_code=400, detail='Invalid character class.')
+                if not isinstance(v, (bool, int, float, str)):
+                    continue
+                if isinstance(v, str) and len(v) > 32:
+                    continue
                 settings[k] = v
 
         now = utc_now_iso()

@@ -670,6 +670,20 @@ export class UIManager {
         }
     }
 
+    _escapeHtml(raw) {
+        return String(raw ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    _safeColor(raw, fallback = '#38bdf8') {
+        const s = String(raw ?? '').trim();
+        return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+    }
+
     renderProfile({ user, profile, records = [], recentMatches = [] }) {
         if (!user) return;
         if (this.el.profileHeading) {
@@ -680,8 +694,8 @@ export class UIManager {
                 ? '<span class="level-badge">EMAIL VERIFIED</span>'
                 : '<span class="level-badge pending" style="color:#fbbf24;border-color:rgba(251,191,36,0.4)">EMAIL UNVERIFIED</span>';
             this.el.profileMetaStrip.innerHTML = `
-                <span class="mp-chip">Username: ${user.username}</span>
-                <span class="mp-chip">Email: ${user.email}</span>
+                <span class="mp-chip">Username: ${this._escapeHtml(user.username)}</span>
+                <span class="mp-chip">Email: ${this._escapeHtml(user.email)}</span>
                 ${vBadge}
             `;
         }
@@ -698,15 +712,19 @@ export class UIManager {
                 for (const rec of records) {
                     const card = document.createElement('div');
                     card.className = 'profile-record-card';
+                    const safeScore = Number(rec.bestScore) || 0;
+                    const safeWins = Number(rec.wins) || 0;
+                    const safeMatches = Number(rec.matchesPlayed) || 0;
+                    const safeCoins = Number(rec.bestCoins) || 0;
                     const statLine = rec.mode === 'INFINITY'
-                        ? `Best Distance: <strong>${rec.bestScore} m</strong>`
+                        ? `Best Distance: <strong>${safeScore} m</strong>`
                         : (rec.mode === 'QUIZ'
-                            ? `Best Mastery: <strong>${rec.bestScore}%</strong>`
+                            ? `Best Mastery: <strong>${safeScore}%</strong>`
                             : (rec.mode === 'MULTIPLAYER'
-                                ? `Wins: <strong>${rec.wins}</strong> / ${rec.matchesPlayed} • Best: ${rec.bestTimeMs ? this.formatTime(rec.bestTimeMs / 1000) : '—'}`
-                                : `Best Time: <strong>${rec.bestTimeMs ? this.formatTime(rec.bestTimeMs / 1000) : '—'}</strong> • Coins: ${rec.bestCoins}`));
+                                ? `Wins: <strong>${safeWins}</strong> / ${safeMatches} • Best: ${rec.bestTimeMs ? this.formatTime(rec.bestTimeMs / 1000) : '—'}`
+                                : `Best Time: <strong>${rec.bestTimeMs ? this.formatTime(rec.bestTimeMs / 1000) : '—'}</strong> • Coins: ${safeCoins}`));
                     card.innerHTML = `
-                        <div class="level-num">${rec.mode} • ${rec.levelKey.toUpperCase()}</div>
+                        <div class="level-num">${this._escapeHtml(rec.mode)} • ${this._escapeHtml(String(rec.levelKey || '').toUpperCase())}</div>
                         <div style="margin-top:6px;font-size:13px">${statLine}</div>
                     `;
                     this.el.profileRecordsGrid.appendChild(card);
@@ -718,8 +736,8 @@ export class UIManager {
                 matchCard.style.gridColumn = '1 / -1';
                 const rows = recentMatches.slice(0, 3).map((m) => {
                     const me = m.results.find((r) => r.userId === user.id);
-                    const rankText = me ? `#${me.rank}` : '—';
-                    return `<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:4px;color:var(--text-muted)"><span>Room ${m.roomCode} (${m.courseId})</span><span>Rank ${rankText}</span></div>`;
+                    const rankText = me ? `#${Number(me.rank) || 1}` : '—';
+                    return `<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:4px;color:var(--text-muted)"><span>Room ${this._escapeHtml(m.roomCode)} (${this._escapeHtml(m.courseId)})</span><span>Rank ${rankText}</span></div>`;
                 }).join('');
                 matchCard.innerHTML = `<div class="level-num">RECENT ONLINE RACES</div>${rows}`;
                 this.el.profileRecordsGrid.appendChild(matchCard);
@@ -749,8 +767,8 @@ export class UIManager {
             const row = document.createElement('div');
             row.className = 'mp-room-row';
             row.innerHTML = `
-                <span><strong>${r.code}</strong> • ${r.status}</span>
-                <span>${r.players} / ${r.maxPlayers} Pilots</span>
+                <span><strong>${this._escapeHtml(r.code)}</strong> • ${this._escapeHtml(r.status)}</span>
+                <span>${Number(r.players) || 0} / ${Number(r.maxPlayers) || 4} Pilots</span>
                 <button class="btn btn-primary" type="button" style="padding:7px 14px;font-size:12px">Join</button>
             `;
             row.querySelector('button').addEventListener('click', () => this.handlers.onMpJoinRoom(r.code));
@@ -805,8 +823,8 @@ export class UIManager {
                 const connTag = p.connected ? '' : ' • Reconnecting';
                 row.innerHTML = `
                     <div style="display:flex;align-items:center;gap:10px">
-                        <span style="width:14px;height:14px;border-radius:4px;background:${p.suitColor};border:2px solid ${p.trimColor}"></span>
-                        <strong>${p.explorerName || p.username}${youTag}${hostTag}${connTag}</strong>
+                        <span style="width:14px;height:14px;border-radius:4px;background:${this._safeColor(p.suitColor, '#e2e8f0')};border:2px solid ${this._safeColor(p.trimColor, '#38bdf8')}"></span>
+                        <strong>${this._escapeHtml(p.explorerName || p.username)}${youTag}${hostTag}${connTag}</strong>
                     </div>
                     <span class="mp-chip ${p.ready ? 'ready' : ''}">${p.ready ? 'READY' : 'WAITING'}</span>
                 `;
@@ -840,7 +858,7 @@ export class UIManager {
             else if (!isFinite) right = `${Math.round(p.distance || p.progress || 0)} m`;
             else right = `${Math.round(p.progress || 0)}%`;
             const highlight = p.userId === youUserId ? 'color:#fde047' : '';
-            item.innerHTML = `<span style="${highlight}">#${idx + 1} ${p.explorerName || p.username}</span><span>${right}</span>`;
+            item.innerHTML = `<span style="${highlight}">#${idx + 1} ${this._escapeHtml(p.explorerName || p.username)}</span><span>${right}</span>`;
             this.el.hudMpStandings.appendChild(item);
         });
     }
@@ -863,8 +881,8 @@ export class UIManager {
                     ? 'Forfeited'
                     : (p.finishTimeMs ? this.formatTime(p.finishTimeMs / 1000) : `${Math.round(p.progress || 0)}%`);
                 row.innerHTML = `
-                    <span><strong>#${p.finishRank || idx + 1}</strong> ${p.explorerName || p.username}${p.userId === youUserId ? ' (You)' : ''}</span>
-                    <span>${status}</span>
+                    <span><strong>#${Number(p.finishRank) || idx + 1}</strong> ${this._escapeHtml(p.explorerName || p.username)}${p.userId === youUserId ? ' (You)' : ''}</span>
+                    <span>${this._escapeHtml(status)}</span>
                 `;
                 this.el.mpResultsList.appendChild(row);
             });

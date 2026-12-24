@@ -218,6 +218,8 @@ async def host_ws_endpoint(websocket: WebSocket, code: str):
     try:
         while True:
             msg = await websocket.receive_json()
+            if not isinstance(msg, dict):
+                continue
             mtype = msg.get('type')
             if mtype == 'ping':
                 await websocket.send_json({'type': 'pong'})
@@ -285,6 +287,8 @@ async def phone_ws_endpoint(websocket: WebSocket, code: str):
     try:
         while True:
             msg = await websocket.receive_json()
+            if not isinstance(msg, dict):
+                continue
             allowed, retry_after = sess.rate_limiter.check_and_record('phone_ws', MAX_MESSAGES_PER_SEC, 1)
             if not allowed:
                 await websocket.send_json({'type': 'rate_limited', 'retryAfter': retry_after})

@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import html
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -37,9 +38,26 @@ app.add_middleware(
 @app.middleware('http')
 async def add_security_and_cache_headers(request, call_next):
     response = await call_next(request)
-    if request.url.path.endswith(('.js', '.css', '.html')) or request.url.path == '/':
+    path = request.url.path
+    if path.endswith(('.js', '.css', '.html')) or path == '/':
         response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'geolocation=(), microphone=(), camera=(), usb=()'
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://accounts.google.com; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob: https://*.googleusercontent.com; "
+        "connect-src 'self' ws: wss: https://accounts.google.com https://oauth2.googleapis.com; "
+        "frame-src https://accounts.google.com; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'none'"
+    )
+    if APP_ENV == 'production' and request.url.scheme == 'https':
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     return response
 
 
@@ -67,6 +85,7 @@ def serve_controller_page():
 
 @app.get('/privacy', response_class=HTMLResponse)
 def serve_privacy_policy():
+    safe_email = html.escape(SUPPORT_EMAIL, quote=True)
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gravity Shift — Privacy Policy</title>
 <style>body{{font-family:system-ui,Segoe UI,sans-serif;background:#030712;color:#e2e8f0;max-width:760px;margin:0 auto;padding:32px 20px;line-height:1.6}}h1,h2{{color:#38bdf8}}a{{color:#7dd3fc}}.card{{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:18px;margin:14px 0}}</style></head>
@@ -76,12 +95,13 @@ def serve_privacy_policy():
 <li><strong>Optional Online Accounts / Google Sign-In:</strong> Email address, username/callsign, encrypted password hash (for email accounts), and game progress/multiplayer race records.</li>
 <li><strong>Multiplayer Gameplay:</strong> Temporary in-memory position, orientation, and match results during live races.</li></ul></div>
 <div class="card"><h2>How We Use &amp; Protect Data</h2><p>Data is used solely to save progress, authenticate your account, and run online races. Passwords are salted and hashed; production traffic uses HTTPS. We do not sell your personal data.</p></div>
-<div class="card"><h2>Account &amp; Data Deletion</h2><p>Delete your account directly inside the game (<strong>Account &amp; Profile → Delete Account</strong>) or via our <a href="/delete-account">Account Deletion page</a>. Contact: <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p></div>
+<div class="card"><h2>Account &amp; Data Deletion</h2><p>Delete your account directly inside the game (<strong>Account &amp; Profile → Delete Account</strong>) or via our <a href="/delete-account">Account Deletion page</a>. Contact: <a href="mailto:{safe_email}">{safe_email}</a>.</p></div>
 <p><a href="/">← Back to Gravity Shift</a></p></body></html>"""
 
 
 @app.get('/delete-account', response_class=HTMLResponse)
 def serve_delete_account_page():
+    safe_email = html.escape(SUPPORT_EMAIL, quote=True)
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gravity Shift — Delete Account</title>
 <style>body{{font-family:system-ui,Segoe UI,sans-serif;background:#030712;color:#e2e8f0;max-width:680px;margin:0 auto;padding:32px 20px;line-height:1.6}}h1,h2{{color:#f87171}}a{{color:#7dd3fc}}button{{background:#b91c1c;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer}}.card{{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:18px;margin:14px 0}}</style></head>
@@ -89,7 +109,7 @@ def serve_delete_account_page():
 <div class="card"><h2>In-App Deletion (Recommended)</h2><p>Open Gravity Shift → <strong>Account &amp; Profile</strong> → <strong>Delete Account</strong>. This immediately deletes your profile, sessions, tokens, and saved game records.</p></div>
 <div class="card"><h2>Delete Signed-In Web Session Now</h2><p id="status">If you are signed in on this browser, click below to permanently delete your account.</p>
 <button id="del">Permanently Delete My Account</button></div>
-<p>Need manual help? Email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>. <a href="/">← Back to Game</a></p>
+<p>Need manual help? Email <a href="mailto:{safe_email}">{safe_email}</a>. <a href="/">← Back to Game</a></p>
 <script>document.getElementById('del').onclick=async()=>{{if(!confirm('Delete account permanently?'))return;const r=await fetch('/api/auth/account',{{method:'DELETE',credentials:'same-origin'}});const d=await r.json().catch(()=>({{}}));document.getElementById('status').textContent=r.ok?(d.message||'Deleted.'):(d.detail||'Sign in first or email support.');}};</script></body></html>"""
 
 

@@ -53,8 +53,14 @@ public class MainActivity extends Activity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
+        settings.setDatabaseEnabled(false);
         settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(true);
+        }
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
@@ -64,6 +70,19 @@ public class MainActivity extends Activity {
         final AssetManager assets = getAssets();
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null) return true;
+                String scheme = uri.getScheme();
+                String host = uri.getHost();
+                // Allow only local app origin inside WebView; block arbitrary external redirects
+                if ("https".equalsIgnoreCase(scheme) && APP_HOST.equalsIgnoreCase(host)) {
+                    return false;
+                }
+                return true;
+            }
+
+            @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (uri != null && APP_HOST.equalsIgnoreCase(uri.getHost())) {
@@ -71,13 +90,17 @@ public class MainActivity extends Activity {
                     if (path == null || path.equals("/") || path.isEmpty()) {
                         path = "/index.html";
                     }
+                    // Reject path traversal or backslash tricks
+                    if (path.contains("..") || path.contains("\\") || path.contains("\0") || !path.startsWith("/")) {
+                        return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null, null);
+                    }
                     String assetPath = "www" + path;
                     try {
                         InputStream stream = assets.open(assetPath);
                         String mime = guessMimeType(assetPath);
                         Map<String, String> headers = new HashMap<>();
-                        headers.put("Access-Control-Allow-Origin", "*");
                         headers.put("Cache-Control", "no-store");
+                        headers.put("X-Content-Type-Options", "nosniff");
                         return new WebResourceResponse(mime, "UTF-8", 200, "OK", headers, stream);
                     } catch (IOException ignored) {
                         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);

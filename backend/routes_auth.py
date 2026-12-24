@@ -35,6 +35,9 @@ from .db import get_connection, utc_now_iso
 from .mailer import send_auth_email
 from .security import generate_short_code, hash_password, hash_token, verify_password
 
+# Precomputed dummy hash to equalize login latency when an account does not exist
+_DUMMY_PW_HASH = hash_password(secrets.token_urlsafe(24))
+
 router = APIRouter(prefix='/api/auth', tags=['auth'])
 
 
@@ -179,10 +182,12 @@ def google_sign_in(payload: GoogleAuthPayload, request: Request, response: Respo
         if not row:
             # Link to existing email account if already registered
             row = conn.execute(
-                'SELECT id, email, username, email_verified, auth_provider, created_at FROM users WHERE email = ?',
+                'SELECT id, email, username, email_verified, google_sub, auth_provider, created_at FROM users WHERE email = ?',
                 (claims['email'],),
             ).fetchone()
             if row:
+                if row['google_sub'] and row['google_sub'] != claims['sub']:
+                    raise HTTPException(status_code=409, detail='This email is already linked to a different Google account.')
                 conn.execute(
                     '''
                     UPDATE users
@@ -427,7 +432,10 @@ def login(payload: LoginPayload, request: Request, response: Response):
             (ident, ident),
         ).fetchone()
 
-        if not row or not verify_password(payload.password, row['password_hash']):
+        if not row:
+            verify_password(payload.password, _DUMMY_PW_HASH)
+            raise HTTPException(status_code=401, detail='Invalid email/username or password.')
+        if not verify_password(payload.password, row['password_hash']):
             raise HTTPException(status_code=401, detail='Invalid email/username or password.')
 
         raw_session = create_session_for_user(conn, row['id'], response, request)

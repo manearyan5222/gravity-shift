@@ -9,7 +9,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from .auth_utils import check_csrf_origin, get_session_user, require_user
+from .auth_utils import check_csrf_origin, enforce_rate_limit, get_client_ip, get_session_user, require_user
 from .db import get_connection, utc_now_iso
 from .race_course import (
     VALID_GRAVITIES,
@@ -19,13 +19,16 @@ from .race_course import (
     is_in_bounds,
     normalize_track_mode,
 )
-from .security import sign_ws_ticket, verify_ws_ticket
+from .security import SlidingWindowRateLimiter, sign_ws_ticket, verify_ws_ticket
 
 router = APIRouter(prefix='/api/multiplayer', tags=['multiplayer'])
 ws_router = APIRouter(tags=['multiplayer-ws'])
 
 MIN_PLAYERS = 2
 MAX_PLAYERS = 4
+MAX_ACTIVE_ROOMS = 200
+MAX_WS_MESSAGE_BYTES = 2048
+MAX_MP_MSGS_PER_SEC = 45
 COUNTDOWN_SECONDS = 3
 RECONNECT_GRACE_SECONDS = 20.0
 RACE_TIMEOUT_SECONDS = 240.0
@@ -179,6 +182,7 @@ class MultiplayerManager:
     def __init__(self):
         self.rooms: dict[str, RaceRoom] = {}
         self.lock = asyncio.Lock()
+        self.ws_rate_limiter = SlidingWindowRateLimiter()
 
     def _load_user_profile(self, user_id: int, username: str) -> dict:
         conn = get_connection()
@@ -247,6 +251,8 @@ class MultiplayerManager:
         spec = get_track_spec(mode)
         capped = max(MIN_PLAYERS, min(MAX_PLAYERS, int(max_players)))
         async with self.lock:
+            if len(self.rooms) >= MAX_ACTIVE_ROOMS:
+                raise HTTPException(status_code=503, detail='Server room capacity reached. Try again shortly.')
             code = _gen_room_code()
             while code in self.rooms:
                 code = _gen_room_code()
@@ -378,9 +384,16 @@ class MultiplayerManager:
             return room
 
     async def handle_ws_message(self, room_code: str, user_id: int, raw: str) -> None:
+        if not isinstance(raw, str) or len(raw) > MAX_WS_MESSAGE_BYTES:
+            return
+        allowed, _ = self.ws_rate_limiter.check_and_record(f'mp:{user_id}', MAX_MP_MSGS_PER_SEC, 1)
+        if not allowed:
+            return
         try:
             data = json.loads(raw)
         except Exception:
+            return
+        if not isinstance(data, dict):
             return
         msg_type = data.get('type')
         code = room_code.strip().upper()
@@ -894,6 +907,7 @@ class MatchmakePayload(BaseModel):
 @router.get('/rooms')
 async def list_rooms(request: Request):
     require_user(request)
+    enforce_rate_limit(f'mp_list:{get_client_ip(request)}', max_requests=40, window_seconds=60)
     return {'rooms': await mp_manager.list_public_rooms()}
 
 
@@ -901,6 +915,7 @@ async def list_rooms(request: Request):
 async def create_room(payload: CreateRoomPayload, request: Request):
     check_csrf_origin(request)
     user = require_user(request)
+    enforce_rate_limit(f'mp_create:{user["id"]}', max_requests=10, window_seconds=60)
     room = await mp_manager.create_room(
         user,
         is_public=payload.isPublic,
@@ -915,6 +930,7 @@ async def create_room(payload: CreateRoomPayload, request: Request):
 async def join_room(code: str, request: Request):
     check_csrf_origin(request)
     user = require_user(request)
+    enforce_rate_limit(f'mp_join:{user["id"]}', max_requests=20, window_seconds=60)
     room = await mp_manager.join_room(code, user)
     return {'room': room.to_snapshot()}
 
@@ -923,6 +939,7 @@ async def join_room(code: str, request: Request):
 async def matchmake(request: Request, payload: Optional[MatchmakePayload] = None):
     check_csrf_origin(request)
     user = require_user(request)
+    enforce_rate_limit(f'mp_mm:{user["id"]}', max_requests=15, window_seconds=60)
     track_mode = payload.trackMode if payload else 'BASIC'
     room = await mp_manager.quick_match(user, track_mode=track_mode)
     return {'room': room.to_snapshot()}
@@ -932,6 +949,7 @@ async def matchmake(request: Request, payload: Optional[MatchmakePayload] = None
 async def issue_ws_ticket(request: Request):
     check_csrf_origin(request)
     user = require_user(request)
+    enforce_rate_limit(f'mp_ticket:{user["id"]}', max_requests=30, window_seconds=60)
     ticket = sign_ws_ticket(user['id'], user['username'], ttl_seconds=60)
     return {'ticket': ticket, 'userId': user['id']}
 
