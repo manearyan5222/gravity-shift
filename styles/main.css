@@ -2497,3 +2497,894 @@ kbd {
     background: rgba(255, 255, 255, 0.18);
     border-radius: 999px;
 }
+
+/* =====================================================================
+   LIVING ORBITAL HERO — Animated First Page, Bigger Buttons & Drifters
+   ===================================================================== */
+.menu-hero-screen {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+}
+
+.menu-hero-panel {
+    position: relative;
+    z-index: 2;
+    width: min(468px, 94vw);
+    padding: 24px 26px 20px;
+}
+
+/* Stage holding drifting astronauts, coins, crystals, rings & sparks */
+.hero-space-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Soft breathing nebula auras (pure radial gradients — zero costly blur filter on mobile/GPU) */
+.hero-aurora {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0.65;
+    will-change: transform;
+}
+
+.hero-aurora-1 {
+    width: 48vw;
+    height: 48vw;
+    max-width: 620px;
+    max-height: 620px;
+    top: -14%;
+    right: -10%;
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, rgba(14, 165, 233, 0.11) 36%, rgba(14, 165, 233, 0.02) 60%, transparent 76%);
+    animation: auroraFloat1 14s ease-in-out infinite alternate;
+}
+
+.hero-aurora-2 {
+    width: 42vw;
+    height: 42vw;
+    max-width: 540px;
+    max-height: 540px;
+    bottom: -16%;
+    right: 14%;
+    background: radial-gradient(circle, rgba(110, 231, 183, 0.22) 0%, rgba(45, 212, 191, 0.08) 38%, rgba(45, 212, 191, 0.02) 62%, transparent 76%);
+    animation: auroraFloat2 17s ease-in-out infinite alternate;
+}
+
+.hero-aurora-3 {
+    width: 40vw;
+    height: 40vw;
+    max-width: 520px;
+    max-height: 520px;
+    top: 24%;
+    left: -12%;
+    background: radial-gradient(circle, rgba(192, 132, 252, 0.22) 0%, rgba(124, 58, 237, 0.08) 38%, rgba(124, 58, 237, 0.02) 62%, transparent 76%);
+    animation: auroraFloat3 19s ease-in-out infinite alternate;
+}
+
+@keyframes auroraFloat1 {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(-36px, 28px, 0) scale(1.12); }
+}
+
+@keyframes auroraFloat2 {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(28px, -32px, 0) scale(1.08); }
+}
+
+@keyframes auroraFloat3 {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(24px, 22px, 0) scale(1.14); }
+}
+
+/* Shooting stars / comets */
+.hero-comet {
+    position: absolute;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(186, 230, 253, 0.72) 65%, #ffffff 100%);
+    box-shadow: 0 0 10px rgba(125, 211, 252, 0.7);
+    opacity: 0;
+    transform-origin: right center;
+}
+
+.hero-comet-1 {
+    top: 16%;
+    right: 4%;
+    width: 140px;
+    animation: cometStreak 7.5s linear infinite;
+}
+
+.hero-comet-2 {
+    top: 52%;
+    right: 14%;
+    width: 110px;
+    animation: cometStreak 10.5s linear infinite 3.1s;
+}
+
+.hero-comet-3 {
+    top: 8%;
+    left: 42%;
+    width: 125px;
+    animation: cometStreak 12.5s linear infinite 5.8s;
+}
+
+@keyframes cometStreak {
+    0%   { opacity: 0; transform: translate3d(160px, -90px, 0) rotate(-32deg) scaleX(0.4); }
+    6%   { opacity: 0.92; }
+    18%  { opacity: 0; transform: translate3d(-240px, 140px, 0) rotate(-32deg) scaleX(1.15); }
+    100% { opacity: 0; transform: translate3d(-240px, 140px, 0) rotate(-32deg) scaleX(0.4); }
+}
+
+/* Twinkling starlight sparks */
+.hero-spark {
+    position: absolute;
+    width: var(--s, 4px);
+    height: var(--s, 4px);
+    border-radius: 50%;
+    background: var(--c, #ffffff);
+    box-shadow: 0 0 10px var(--c, #ffffff);
+    animation: sparkTwinkle var(--d, 3s) ease-in-out infinite var(--dl, 0s);
+}
+
+@keyframes sparkTwinkle {
+    0%, 100% { opacity: 0.25; transform: scale(0.75); }
+    50%      { opacity: 0.95; transform: scale(1.45); }
+}
+
+/* Rotating astrolabe rings framing the right-side live 3D showcase */
+.hero-astrolabe {
+    position: absolute;
+    top: 50%;
+    left: 69%;
+    width: min(540px, 46vw);
+    height: min(540px, 46vw);
+    transform: translate(-50%, -50%);
+    opacity: 0.72;
+}
+
+.astrolabe-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(125, 211, 252, 0.22);
+}
+
+.astrolabe-ring-1 {
+    border-style: dashed;
+    border-color: rgba(125, 211, 252, 0.24);
+    animation: spinSlow 46s linear infinite;
+}
+
+.astrolabe-ring-2 {
+    inset: 11%;
+    border-color: rgba(110, 231, 183, 0.20);
+    border-top-color: rgba(167, 243, 208, 0.65);
+    border-right-color: transparent;
+    animation: spinSlowReverse 32s linear infinite;
+}
+
+.astrolabe-ring-3 {
+    inset: 23%;
+    border-color: rgba(192, 132, 252, 0.16);
+    border-bottom-color: rgba(216, 180, 254, 0.58);
+    border-left-color: transparent;
+    animation: spinSlow 24s linear infinite;
+}
+
+.astrolabe-orbit-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin: -4px 0 0 -4px;
+}
+
+.astrolabe-dot-1 {
+    background: #6ee7b7;
+    box-shadow: 0 0 14px #6ee7b7;
+    animation: orbitRing1 18s linear infinite;
+}
+
+.astrolabe-dot-2 {
+    background: #fde047;
+    box-shadow: 0 0 14px #fde047;
+    animation: orbitRing2 14s linear infinite reverse;
+}
+
+@keyframes spinSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes spinSlowReverse {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+}
+
+@keyframes orbitRing1 {
+    from { transform: rotate(0deg) translateX(min(270px, 23vw)) rotate(0deg); }
+    to   { transform: rotate(360deg) translateX(min(270px, 23vw)) rotate(-360deg); }
+}
+
+@keyframes orbitRing2 {
+    from { transform: rotate(120deg) translateX(min(210px, 18vw)) rotate(-120deg); }
+    to   { transform: rotate(480deg) translateX(min(210px, 18vw)) rotate(-480deg); }
+}
+
+/* Drifting mini-astronauts & key elements */
+.drifter {
+    position: absolute;
+    will-change: transform;
+}
+
+.drifter-astro svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.55));
+}
+
+.astro-flame {
+    transform-origin: center top;
+    animation: flameFlicker 0.34s ease-in-out infinite alternate;
+}
+
+.astro-flame-core {
+    transform-origin: center top;
+    animation: flameFlicker 0.24s ease-in-out infinite alternate-reverse;
+}
+
+.astro-led {
+    animation: ledBlink 1.6s ease-in-out infinite;
+}
+
+@keyframes flameFlicker {
+    from { transform: scaleY(0.76) scaleX(0.88); opacity: 0.72; }
+    to   { transform: scaleY(1.26) scaleX(1.08); opacity: 1; }
+}
+
+@keyframes ledBlink {
+    0%, 100% { opacity: 0.35; }
+    50%      { opacity: 1; }
+}
+
+.drifter-astro-1 {
+    top: 10%;
+    right: 16%;
+    width: 96px;
+    animation: astroDrift1 9.5s ease-in-out infinite;
+}
+
+.drifter-astro-2 {
+    top: 42%;
+    right: 4.5%;
+    width: 82px;
+    animation: astroDrift2 11.2s ease-in-out infinite;
+}
+
+.drifter-astro-3 {
+    bottom: 13%;
+    right: 18%;
+    width: 78px;
+    animation: astroDrift3 10.4s ease-in-out infinite;
+}
+
+.drifter-astro-4 {
+    top: 5%;
+    left: 45.5%;
+    width: 66px;
+    animation: astroDrift4 12s ease-in-out infinite;
+}
+
+@keyframes astroDrift1 {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(-14deg); }
+    35%      { transform: translate3d(-18px, -20px, 0) rotate(-4deg); }
+    70%      { transform: translate3d(12px, 14px, 0) rotate(-20deg); }
+}
+
+@keyframes astroDrift2 {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(18deg); }
+    50%      { transform: translate3d(-16px, -24px, 0) rotate(32deg); }
+}
+
+@keyframes astroDrift3 {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(-22deg); }
+    45%      { transform: translate3d(20px, -18px, 0) rotate(-8deg); }
+    80%      { transform: translate3d(-8px, 10px, 0) rotate(-28deg); }
+}
+
+@keyframes astroDrift4 {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(14deg); }
+    50%      { transform: translate3d(16px, 22px, 0) rotate(-6deg); }
+}
+
+/* Spinning golden relic coins */
+.drifter-coin svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.58));
+}
+
+.drifter-coin-1 {
+    top: 26%;
+    right: 6.5%;
+    width: 34px;
+    animation: coinBob 5.2s ease-in-out infinite, coinSpin 3.4s ease-in-out infinite;
+}
+
+.drifter-coin-2 {
+    bottom: 28%;
+    right: 34%;
+    width: 28px;
+    animation: coinBob 6.1s ease-in-out infinite 0.9s, coinSpin 4s ease-in-out infinite 0.6s;
+}
+
+.drifter-coin-3 {
+    top: 18%;
+    left: 55%;
+    width: 24px;
+    animation: coinBob 5.7s ease-in-out infinite 1.4s, coinSpin 3.1s ease-in-out infinite 1.1s;
+}
+
+@keyframes coinBob {
+    0%, 100% { margin-top: 0; }
+    50%      { margin-top: -14px; }
+}
+
+@keyframes coinSpin {
+    0%, 100% { transform: scaleX(1) rotate(0deg); }
+    50%      { transform: scaleX(0.32) rotate(10deg); }
+}
+
+/* Floating 6-axis gravity crystal pills */
+.drifter-crystal {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--gc);
+    background: color-mix(in srgb, var(--gc) 14%, rgba(7, 13, 27, 0.72));
+    border: 1px solid color-mix(in srgb, var(--gc) 56%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--gc) 36%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    animation: crystalFloat 6.6s ease-in-out infinite;
+}
+
+.drifter-crystal-1 { top: 64%; right: 8%;   animation-delay: 0s; }
+.drifter-crystal-2 { top: 10%; right: 32%;  animation-delay: 1.1s; }
+.drifter-crystal-3 { top: 44%; left: 45%;   animation-delay: 2.0s; }
+.drifter-crystal-4 { top: 30%; right: 26%;  animation-delay: 0.5s; }
+.drifter-crystal-5 { bottom: 18%; left: 48%; animation-delay: 1.7s; }
+.drifter-crystal-6 { top: 76%; right: 32%;  animation-delay: 2.6s; }
+
+@keyframes crystalFloat {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(4deg); }
+    50%      { transform: translate3d(0, -14px, 0) rotate(-6deg); }
+}
+
+/* Isometric mini-platforms drifting in parallax */
+.drifter-plat svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+}
+
+.drifter-plat-1 {
+    top: 22%;
+    left: 46.5%;
+    width: 68px;
+    opacity: 0.85;
+    animation: platFloat 8.4s ease-in-out infinite;
+}
+
+.drifter-plat-2 {
+    bottom: 22%;
+    right: 6%;
+    width: 58px;
+    opacity: 0.8;
+    animation: platFloat 9.8s ease-in-out infinite 1.6s;
+}
+
+@keyframes platFloat {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50%      { transform: translate3d(0, -16px, 0); }
+}
+
+/* Desktop right-side highlight pills */
+.hero-showcase-strip {
+    position: absolute;
+    right: 28px;
+    bottom: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+    z-index: 1;
+}
+
+.showcase-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(241, 245, 249, 0.90);
+    background: rgba(7, 13, 27, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.65);
+}
+
+.pulse-dot,
+.live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    background: var(--pc, #4ade80);
+    box-shadow: 0 0 10px var(--pc, #4ade80);
+    animation: dotPulse 1.8s ease-in-out infinite;
+}
+
+.live-dot {
+    margin-right: 4px;
+    vertical-align: middle;
+}
+
+@keyframes dotPulse {
+    0%, 100% { transform: scale(0.88); opacity: 0.65; }
+    50%      { transform: scale(1.25); opacity: 1; }
+}
+
+/* Animated icon crest + floating halo */
+.hero-icon-wrap {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: 20px;
+    padding: 2.5px;
+    background: linear-gradient(135deg, #7dd3fc, #6ee7b7, #c084fc, #fbbf24);
+    background-size: 240% 240%;
+    animation: crestGlow 6s ease-in-out infinite, iconFloat 4.2s ease-in-out infinite;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 28px rgba(56, 189, 248, 0.36);
+}
+
+.hero-icon-gem {
+    display: block;
+    width: 64px;
+    height: 64px;
+    border-radius: 17px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: none;
+}
+
+@keyframes crestGlow {
+    0%, 100% { background-position: 0% 50%; }
+    50%      { background-position: 100% 50%; }
+}
+
+@keyframes iconFloat {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-4px); }
+}
+
+/* Shimmering title wordmark */
+.game-title span {
+    background: linear-gradient(110deg, #e0f2fe 0%, #7dd3fc 32%, #6ee7b7 56%, #fef08a 78%, #e0f2fe 100%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: titleShimmer 6.5s ease-in-out infinite;
+}
+
+@keyframes titleShimmer {
+    0%, 100% { background-position: 0% 50%; }
+    50%      { background-position: 100% 50%; }
+}
+
+/* Tighter, punchier vertical spacing so bigger buttons fit cleanly */
+.menu-hero-panel .hero-brand {
+    margin-bottom: 10px;
+}
+
+.menu-hero-panel .account-bar {
+    margin: 2px 0 9px;
+}
+
+.menu-hero-panel .subtitle {
+    margin-bottom: 14px;
+    font-size: 13px;
+    line-height: 1.48;
+}
+
+.menu-hero-panel .menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+/* MASSIVE, ALIVE, IMPOSSIBLE-TO-MISS PLAY CTA */
+.btn-hero-cta {
+    position: relative;
+    overflow: hidden;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 74px;
+    padding: 16px 24px;
+    border-radius: 20px;
+    background: linear-gradient(125deg, #f8fafc 0%, #bae6fd 38%, #6ee7b7 72%, #fef08a 100%);
+    background-size: 200% 200%;
+    border: 1.5px solid rgba(255, 255, 255, 0.92);
+    color: #05101f;
+    box-shadow:
+        0 18px 40px -10px rgba(56, 189, 248, 0.56),
+        0 0 0 1px rgba(255, 255, 255, 0.35),
+        inset 0 2px 0 rgba(255, 255, 255, 0.95);
+    animation: ctaGlow 4.5s ease-in-out infinite, ctaBgFlow 7s ease-in-out infinite;
+}
+
+.btn-hero-cta:hover {
+    transform: translateY(-3px) scale(1.015);
+    box-shadow:
+        0 24px 48px -10px rgba(110, 231, 183, 0.68),
+        0 0 32px rgba(125, 211, 252, 0.55),
+        inset 0 2px 0 #ffffff;
+}
+
+.btn-hero-cta:active {
+    transform: translateY(0) scale(0.985);
+}
+
+.cta-sheen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.68) 49%, transparent 66%);
+    transform: translateX(-120%);
+    animation: ctaSheen 4.2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.cta-icon {
+    position: relative;
+    z-index: 1;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 6px rgba(5, 16, 31, 0.25));
+    animation: playBounce 2.2s ease-in-out infinite;
+}
+
+.cta-copy {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 2px;
+}
+
+.cta-copy strong {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    line-height: 1.05;
+}
+
+.cta-copy small {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: rgba(5, 16, 31, 0.76);
+}
+
+@keyframes ctaGlow {
+    0%, 100% {
+        box-shadow: 0 18px 40px -10px rgba(56, 189, 248, 0.52), 0 0 0 0 rgba(110, 231, 183, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.95);
+    }
+    50% {
+        box-shadow: 0 22px 48px -8px rgba(110, 231, 183, 0.70), 0 0 0 7px rgba(125, 211, 252, 0.0), inset 0 2px 0 #ffffff;
+    }
+}
+
+@keyframes ctaBgFlow {
+    0%, 100% { background-position: 0% 50%; }
+    50%      { background-position: 100% 50%; }
+}
+
+@keyframes ctaSheen {
+    0%, 62% { transform: translateX(-120%); }
+    92%, 100% { transform: translateX(130%); }
+}
+
+@keyframes playBounce {
+    0%, 100% { transform: translateX(0); }
+    50%      { transform: translateX(3px) scale(1.06); }
+}
+
+/* TWO BIGGER FEATURED BUTTONS — Customize & Account */
+.menu-featured-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.btn-featured {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 64px;
+    padding: 12px 14px;
+    border-radius: 17px;
+    text-align: left;
+    transition: transform 0.22s var(--ease-luxury), border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+
+.btn-featured:hover {
+    transform: translateY(-3px);
+}
+
+.btn-featured-cyan {
+    background: linear-gradient(145deg, rgba(56, 189, 248, 0.20) 0%, rgba(14, 165, 233, 0.07) 100%);
+    border: 1.25px solid rgba(125, 211, 252, 0.42);
+    box-shadow: 0 12px 24px -14px rgba(56, 189, 248, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.btn-featured-cyan:hover {
+    background: linear-gradient(145deg, rgba(56, 189, 248, 0.30) 0%, rgba(14, 165, 233, 0.12) 100%);
+    border-color: rgba(186, 230, 253, 0.78);
+    box-shadow: 0 16px 32px -12px rgba(56, 189, 248, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.btn-featured-violet {
+    background: linear-gradient(145deg, rgba(192, 132, 252, 0.20) 0%, rgba(139, 92, 246, 0.07) 100%);
+    border: 1.25px solid rgba(216, 180, 254, 0.42);
+    box-shadow: 0 12px 24px -14px rgba(192, 132, 252, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.btn-featured-violet:hover {
+    background: linear-gradient(145deg, rgba(192, 132, 252, 0.30) 0%, rgba(139, 92, 246, 0.12) 100%);
+    border-color: rgba(233, 213, 255, 0.78);
+    box-shadow: 0 16px 32px -12px rgba(192, 132, 252, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.feat-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+}
+
+.feat-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.btn-featured-cyan .feat-icon { color: #bae6fd; }
+.btn-featured-violet .feat-icon { color: #e9d5ff; }
+
+.feat-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.feat-copy strong {
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #ffffff;
+}
+
+.feat-copy small {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: rgba(226, 232, 240, 0.74);
+    line-height: 1.25;
+}
+
+/* Compact 2x2 Utility Grid — Field Manual, Phone Pad, Settings, Exit */
+.menu-utility-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.btn-util {
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    min-height: 48px;
+    padding: 9px 12px;
+    border-radius: 14px;
+}
+
+.util-icon {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    color: rgba(186, 230, 253, 0.85);
+}
+
+.btn-util.btn-ghost .util-icon {
+    color: rgba(203, 213, 225, 0.65);
+}
+
+.util-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 1px;
+    min-width: 0;
+}
+
+.util-copy strong {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #f8fafc;
+}
+
+.util-copy small {
+    font-size: 10px;
+    color: var(--text-muted);
+}
+
+.menu-hero-panel .legend-strip {
+    margin-top: 13px;
+    padding-top: 10px;
+}
+
+.menu-hero-panel .controls-mini {
+    margin-top: 8px;
+}
+
+.menu-hero-panel .credits-line {
+    margin-top: 9px;
+    padding-top: 8px;
+}
+
+/* Portrait & mobile responsive choreography — keep astronauts visible around card! */
+@media (max-width: 960px) {
+    .hero-showcase-strip {
+        display: none;
+    }
+    .hero-astrolabe {
+        left: 50%;
+        top: 50%;
+        width: 112vw;
+        height: 112vw;
+        opacity: 0.34;
+    }
+}
+
+@media (max-width: 820px), (orientation: portrait) {
+    .menu-hero-panel {
+        padding: 20px 18px 16px;
+        width: min(410px, 92vw);
+    }
+    .btn-hero-cta {
+        min-height: 66px;
+        padding: 13px 18px;
+    }
+    .cta-copy strong {
+        font-size: 18px;
+    }
+    .cta-copy small {
+        font-size: 9.5px;
+        letter-spacing: 0.02em;
+    }
+    .btn-featured {
+        min-height: 58px;
+        padding: 10px 11px;
+        gap: 9px;
+    }
+    .feat-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+    }
+    .feat-icon svg {
+        width: 17px;
+        height: 17px;
+    }
+    .feat-copy strong {
+        font-size: 13px;
+    }
+    .feat-copy small {
+        font-size: 9.5px;
+    }
+    .drifter-astro-1 {
+        top: 14px;
+        right: 10px;
+        left: auto;
+        width: 58px;
+    }
+    .drifter-astro-2 {
+        top: auto;
+        bottom: 14px;
+        right: 12px;
+        width: 54px;
+    }
+    .drifter-astro-3 {
+        top: auto;
+        bottom: 18px;
+        left: 10px;
+        right: auto;
+        width: 52px;
+    }
+    .drifter-astro-4 {
+        top: 16px;
+        left: 10px;
+        width: 50px;
+    }
+    .drifter-coin-1 { top: 72px; right: 86px; width: 24px; }
+    .drifter-coin-2 { bottom: 60px; left: 96px; right: auto; width: 22px; }
+    .drifter-coin-3 { top: 68px; left: 88px; width: 20px; }
+    .drifter-crystal-1,
+    .drifter-crystal-2,
+    .drifter-crystal-3,
+    .drifter-crystal-4,
+    .drifter-crystal-5,
+    .drifter-crystal-6 {
+        width: 26px;
+        height: 26px;
+        font-size: 12px;
+        opacity: 0.72;
+    }
+    .drifter-crystal-1 { top: auto; bottom: 8px; right: 44%; }
+    .drifter-crystal-2 { top: 10px; right: 38%; }
+    .drifter-crystal-3 { top: 12%; left: 4px; }
+    .drifter-crystal-4 { top: 12%; right: 4px; }
+    .drifter-crystal-5 { bottom: 12%; left: 4px; }
+    .drifter-crystal-6 { bottom: 12%; right: 4px; top: auto; }
+    .drifter-plat-1,
+    .drifter-plat-2 {
+        display: none;
+    }
+}
+
+/* Respect accessibility motion preference */
+@media (prefers-reduced-motion: reduce) {
+    .hero-aurora,
+    .hero-comet,
+    .hero-spark,
+    .astrolabe-ring,
+    .astrolabe-orbit-dot,
+    .drifter,
+    .astro-flame,
+    .astro-flame-core,
+    .astro-led,
+    .hero-icon-wrap,
+    .game-title span,
+    .btn-hero-cta,
+    .cta-sheen,
+    .cta-icon,
+    .pulse-dot,
+    .live-dot {
+        animation: none !important;
+    }
+}
