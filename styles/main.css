@@ -273,9 +273,21 @@ kbd {
     color: #dcfce7;
 }
 
-.voice-caption.tone-direct {
+.voice-caption.tone-direct,
+.voice-caption.tone-whispering {
     border-color: rgba(192, 132, 252, 0.72);
     color: #f3e8ff;
+}
+
+.voice-caption.tone-surprised {
+    border-color: rgba(251, 191, 36, 0.78);
+    color: #fef9c3;
+}
+
+.voice-caption.tone-disappointed,
+.voice-caption.tone-bored {
+    border-color: rgba(148, 163, 184, 0.65);
+    color: #e2e8f0;
 }
 
 @media (max-height: 460px) {

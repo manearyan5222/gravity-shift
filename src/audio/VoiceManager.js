@@ -148,18 +148,17 @@ export class VoiceManager {
      * Plays a real spoken Hinglish dialogue line with music ducking, helmet com-link chirp,
      * caption sync, and priority protection (never overlaps multiple lines!).
      */
-    async playDialogueLine(lineObj, priority = 2) {
+    async playDialogueLine(lineObj, priority = 2, opts = {}) {
         if (!lineObj) return false;
         if (this.muted || this.volume <= 0.01) {
-            // Show subtle caption silently if muted? No — respect mute cleanly for voice
             return false;
         }
-        if (this.isSpeaking && priority <= this.currentPriority) {
+        // Strict anti-interrupt rule: never cut off an already-playing voice line
+        if (this.isSpeaking) {
             return false;
         }
-        if (this.isSpeaking && priority > this.currentPriority) {
-            this.stopCurrent();
-        }
+        const onPlayed = typeof opts.onPlayed === 'function' ? opts.onPlayed : null;
+        const lang = opts.language || 'hinglish';
 
         const seq = ++this._speakSeq;
         this.isSpeaking = true;
@@ -221,6 +220,7 @@ export class VoiceManager {
                     }, Math.ceil((buf.duration + 0.8) * 1000));
 
                     src.start(ctx.currentTime + 0.03);
+                    if (onPlayed) onPlayed(lineObj);
                     return true;
                 }
             } catch {
@@ -230,12 +230,12 @@ export class VoiceManager {
 
         // Graceful fallback if local MP3 cannot be decoded (e.g., older browser codec restriction)
         if (seq === this._speakSeq) {
-            return this._speakFallbackTTS(lineObj, seq);
+            return this._speakFallbackTTS(lineObj, seq, lang, onPlayed);
         }
         return false;
     }
 
-    _speakFallbackTTS(lineObj, seq) {
+    _speakFallbackTTS(lineObj, seq, lang = 'hinglish', onPlayed = null) {
         try {
             if (!('speechSynthesis' in window)) {
                 this.isSpeaking = false;
@@ -245,11 +245,11 @@ export class VoiceManager {
             }
             const utt = new SpeechSynthesisUtterance(lineObj.text);
             const voices = window.speechSynthesis.getVoices() || [];
-            const inVoice = voices.find((v) => /hi[-_]IN/i.test(v.lang))
-                || voices.find((v) => /en[-_]IN/i.test(v.lang))
-                || voices.find((v) => /male|david|ravi|prabhat|madhur/i.test(v.name));
+            const inVoice = lang === 'marnglish'
+                ? (voices.find((v) => /mr[-_]IN/i.test(v.lang)) || voices.find((v) => /hi[-_]IN/i.test(v.lang)) || voices.find((v) => /en[-_]IN/i.test(v.lang)))
+                : (voices.find((v) => /hi[-_]IN/i.test(v.lang)) || voices.find((v) => /en[-_]IN/i.test(v.lang)));
             if (inVoice) utt.voice = inVoice;
-            utt.lang = inVoice?.lang || 'en-IN';
+            utt.lang = inVoice?.lang || (lang === 'marnglish' ? 'mr-IN' : 'hi-IN');
             utt.volume = Math.max(0, Math.min(1, this.volume));
             utt.rate = lineObj.tone === 'BORED' ? 0.92 : (lineObj.tone === 'LOUD' || lineObj.tone === 'EXCITED' ? 1.15 : 1.05);
             utt.pitch = lineObj.tone === 'ANGRY' || lineObj.tone === 'FRUSTRATED' ? 1.05 : 1.0;
@@ -263,6 +263,7 @@ export class VoiceManager {
                 this.audio.setDucking?.(false);
             };
             window.speechSynthesis.speak(utt);
+            if (onPlayed) onPlayed(lineObj);
             return true;
         } catch {
             this.isSpeaking = false;

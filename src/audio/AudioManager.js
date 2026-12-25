@@ -124,12 +124,13 @@ export class AudioManager {
             this.sfxGain.connect(this.compressor);
 
             this.voice.attachContext(this.ctx, this.compressor);
-            // Warm up a few common starter clips silently
+            // Warm up a few starter clips silently
             this.voice.preload([
                 './assets/voice/d001.mp3',
-                './assets/voice/d021.mp3',
-                './assets/voice/d041.mp3',
-                './assets/voice/d061.mp3',
+                './assets/voice/d027.mp3',
+                './assets/voice/d054.mp3',
+                './assets/voice/d092.mp3',
+                './assets/voice/d118.mp3',
             ]);
         }
 
@@ -208,6 +209,14 @@ export class AudioManager {
 
     setVoiceMuted(muted) {
         this.voice.setMuted(muted);
+    }
+
+    setDialogueLanguage(lang) {
+        return this.dialogue.setLanguage(lang);
+    }
+
+    getDialogueLanguage() {
+        return this.dialogue.getLanguage();
     }
 
     setIntensity(level) {

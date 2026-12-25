@@ -129,6 +129,7 @@ export class UIManager {
             voiceSlider: document.getElementById('setting-voice'),
             voiceVal: document.getElementById('setting-voice-val'),
             btnMuteVoice: document.getElementById('btn-mute-voice'),
+            dialogueLangSelect: document.getElementById('setting-dialogue-lang'),
             serverUrlInput: document.getElementById('setting-server-url'),
             sensSlider: document.getElementById('setting-sens'),
             sensVal: document.getElementById('setting-sens-val'),
@@ -332,6 +333,9 @@ export class UIManager {
         this.el.btnMuteMusic?.addEventListener('click', () => this.handlers.onToggleMusicMute());
         this.el.btnMuteSfx?.addEventListener('click', () => this.handlers.onToggleSfxMute());
         this.el.btnMuteVoice?.addEventListener('click', () => this.handlers.onToggleVoiceMute());
+        this.el.dialogueLangSelect?.addEventListener('change', (e) => {
+            this.handlers.onDialogueLanguageChange?.(e.target.value);
+        });
         this.el.serverUrlInput?.addEventListener('change', (e) => {
             this.handlers.onServerUrlChange(e.target.value);
         });
@@ -436,7 +440,8 @@ export class UIManager {
         musicMuted = false,
         sfxMuted = false,
         voiceMuted = false,
-        serverUrl = ''
+        serverUrl = '',
+        dialogueLang = 'hinglish'
     ) {
         this.el.musicSlider.value = String(musicVol);
         this.el.musicVal.textContent = `${Math.round(musicVol * 100)}%`;
@@ -457,6 +462,13 @@ export class UIManager {
         this.setTouchMode(touchMode);
         this.setOrientationMode(orientationMode);
         this.setQuality(quality);
+        this.setDialogueLanguage(dialogueLang);
+    }
+
+    setDialogueLanguage(lang) {
+        if (this.el.dialogueLangSelect) {
+            this.el.dialogueLangSelect.value = lang === 'marnglish' ? 'marnglish' : 'hinglish';
+        }
     }
 
     updateMuteButtons({ musicMuted, sfxMuted, voiceMuted }) {

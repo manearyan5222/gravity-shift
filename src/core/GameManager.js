@@ -407,6 +407,18 @@ export class GameManager {
             onMusicVolumeChange: (v) => this.audio.setMusicVolume(v),
             onSfxVolumeChange: (v) => this.audio.setSfxVolume(v),
             onVoiceVolumeChange: (v) => this.audio.setVoiceVolume(v),
+            onDialogueLanguageChange: (lang) => {
+                const applied = this.audio.setDialogueLanguage(lang);
+                this.ui.setDialogueLanguage(applied);
+                this.audio.playMenuClick();
+                this.ui.showVoiceCaption(
+                    applied === 'marnglish'
+                        ? 'मराठी + English (Marnglish) active! Chal suru karuya!'
+                        : 'Hinglish mode active! Chal shuru karte hain!',
+                    'CONFIDENT',
+                    2.6
+                );
+            },
             onToggleMusicMute: () => {
                 this.audio.setMusicMuted(!this.audio.musicMuted);
                 this.ui.updateMuteButtons({
@@ -510,7 +522,8 @@ export class GameManager {
             this.audio.musicMuted,
             this.audio.sfxMuted,
             this.audio.voice.muted,
-            this.account.getServerUrl()
+            this.account.getServerUrl(),
+            this.audio.getDialogueLanguage()
         );
         this.progress = this._loadProgress();
         this.endlessBestDistance = this._loadSetting('gs_endless_best', 0);
@@ -1911,6 +1924,7 @@ export class GameManager {
         if (!pu) return;
         this.player.applyPowerUp(pu.type);
         this.audio.playCheckpoint();
+        this.audio.dialogue.onSecretDiscovery();
         this.particles.emitBurst(pu.position, pu.meta.color, 26, 7.0, 0.16, 0.6);
         this.particles.emitRing(pu.position, this.player.gravity.getTargetUp(), pu.meta.color, 3.6, 0.45);
         this.ui.showBanner(`${pu.meta.label} — ${pu.meta.desc}`, pu.meta.cssColor, 1.8);
@@ -1923,6 +1937,7 @@ export class GameManager {
             if (absorbed === 'SHIELD' || absorbed === 'TITAN_GUARD') {
                 const label = absorbed === 'SHIELD' ? 'SHIELD ABSORBED HAZARD!' : 'TITAN GUARD DEFLECTED HAZARD!';
                 this.audio.playBounce();
+                this.audio.dialogue.onUnexpectedSurvival();
                 this.particles.emitBurst(this.player.getCenter(), 0x38bdf8, 24, 7.0, 0.16, 0.55);
                 this.particles.emitRing(this.player.getCenter(), this.player.gravity.getTargetUp(), 0x38bdf8, 3.6, 0.45);
                 this.ui.showBanner(label, '#38bdf8', 1.4);
@@ -2221,7 +2236,11 @@ export class GameManager {
                         this.particles.emitBurst(coin.position, 0xfacc15, 22, 6.5, 0.14, 0.55);
                         this.particles.emitRing(coin.position, this.player.gravity.getTargetUp(), 0xfde047, 3.0, 0.4);
                         const allDone = this.levelManager.coinController.areAllCollected();
-                        if (allDone) this.audio.dialogue.onImpressiveMove();
+                        if (allDone) {
+                            this.audio.dialogue.onPerfectMove();
+                        } else {
+                            this.audio.dialogue.onSecretDiscovery();
+                        }
                         this.ui.showBanner(
                             allDone
                                 ? 'ALL COINS COLLECTED — PORTAL UNLOCKED!'
@@ -2335,6 +2354,14 @@ export class GameManager {
                     nearestSwitch ? nearestSwitch.meta.cssColor : '#34d399'
                 );
 
+                if (this.player.isGrounded && this.levelManager.bounds && !this.levelManager.isEndless) {
+                    const b = this.levelManager.bounds;
+                    const p = this.player.position;
+                    const nearEdge = (p.y - b.min.y < 4.0) || (p.x - b.min.x < 3.0) || (b.max.x - p.x < 3.0);
+                    if (nearEdge && !this.player.wasGrounded) {
+                        this.audio.dialogue.onNearMiss();
+                    }
+                }
                 const currentZone = this.levelManager.getActiveZone(pCenter);
                 const curZoneType = currentZone ? currentZone.type : null;
                 if (curZoneType && curZoneType !== this.lastZoneType) {
