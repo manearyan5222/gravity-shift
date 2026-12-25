@@ -441,7 +441,7 @@ export class UIManager {
         sfxMuted = false,
         voiceMuted = false,
         serverUrl = '',
-        dialogueLang = 'hinglish'
+        dialogueLang = 'hindi'
     ) {
         this.el.musicSlider.value = String(musicVol);
         this.el.musicVal.textContent = `${Math.round(musicVol * 100)}%`;
@@ -467,7 +467,8 @@ export class UIManager {
 
     setDialogueLanguage(lang) {
         if (this.el.dialogueLangSelect) {
-            this.el.dialogueLangSelect.value = lang === 'marnglish' ? 'marnglish' : 'hinglish';
+            const val = String(lang || '').toLowerCase();
+            this.el.dialogueLangSelect.value = (val === 'marathi' || val === 'marnglish' || val === 'mr') ? 'marathi' : 'hindi';
         }
     }
 
@@ -989,7 +990,7 @@ export class UIManager {
 
     showVoiceCaption(text, tone = 'SARCASTIC', duration = 2.8) {
         if (!this.el.hudVoiceCaption || !text) return;
-        const safeTone = String(tone || 'sarcastic').toLowerCase().replace(/[^a-z]/g, '');
+        const safeTone = String(tone || 'sarcastic').toLowerCase().replace(/[^a-z_]/g, '');
         this.el.hudVoiceCaption.className = `voice-caption tone-${safeTone}`;
         this.el.hudVoiceCaption.textContent = `🤖 "${text}"`;
         this.voiceCaptionTimer = Math.max(1.8, duration);

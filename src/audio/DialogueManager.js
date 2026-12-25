@@ -11,14 +11,20 @@ const PRIORITY = {
 
 const LANG_KEY = 'gs_dialogue_lang';
 const BAG_KEYS = {
-    hinglish: 'gs_dialogue_bag_hinglish',
-    marnglish: 'gs_dialogue_bag_marnglish',
+    hindi: 'gs_dialogue_bag_hindi_v3',
+    marathi: 'gs_dialogue_bag_marathi_v3',
 };
 
 const BANKS = {
-    hinglish: DIALOGUES,
-    marnglish: MARNGLISH_DIALOGUES,
+    hindi: DIALOGUES,
+    marathi: MARNGLISH_DIALOGUES,
 };
+
+export function normalizeDialogueLang(raw) {
+    const val = String(raw || '').trim().toLowerCase();
+    if (val === 'marathi' || val === 'marnglish' || val === 'mr') return 'marathi';
+    return 'hindi';
+}
 
 function shuffleInPlace(arr) {
     for (let i = arr.length - 1; i > 0; i--) {
@@ -31,17 +37,18 @@ function shuffleInPlace(arr) {
 }
 
 /**
- * Dual-Language Persistent Shuffle-Bag Character AI & Dialogue Controller.
+ * Dual-Language Persistent Shuffle-Bag Character AI & Dialogue Controller (v3).
  *
- * Maintains two completely independent global no-repeat libraries:
- *   1. 'hinglish'  (default) — 333 unfiltered Indian Hinglish dialogues
- *   2. 'marnglish'           — 215 original Mumbai/Thane/Pune Marathi + English dialogues
+ * Two independent, approved fourth-wall-breaking libraries:
+ *   1. 'hindi'   (default) — 220 Mumbai-style Hinglish lines (HI-001..HI-220)
+ *   2. 'marathi'           — 220 Mumbai/Thane Marnglish lines (MR-001..MR-220)
  *
  * Guarantees:
- * - Instant switching without restart; selection & both shuffle bags persist in localStorage.
+ * - Instant switching without restart; choice & both shuffle bags persist in localStorage.
+ * - Backward-compatible aliases: 'hinglish' -> 'hindi', 'marnglish' -> 'marathi'.
  * - New dialogues added to a bank append ONLY to unusedBag without resetting prior progress.
  * - Marks a dialogue as played ONLY after successful audio playback starts.
- * - Never repeats a dialogue until the entire active language cycle is exhausted.
+ * - Never repeats a dialogue until the active language's full 220-line cycle is exhausted.
  * - Never interrupts an already-playing voice line.
  */
 export class DialogueManager {
@@ -50,24 +57,27 @@ export class DialogueManager {
         this.config = {
             ordinaryCooldownMs: config.ordinaryCooldownMs ?? 9500,
             highPriorityGapMs: config.highPriorityGapMs ?? 800,
-            idleFirstMs: config.idleFirstMs ?? 22000,
-            idleRepeatMs: config.idleRepeatMs ?? 26000,
+            longDecisionMs: config.longDecisionMs ?? 12500,
+            idleFirstMs: config.idleFirstMs ?? 24000,
+            idleRepeatMs: config.idleRepeatMs ?? 28000,
             spontaneousMinMs: config.spontaneousMinMs ?? 19000,
-            spontaneousMaxMs: config.spontaneousMaxMs ?? 31000,
+            spontaneousMaxMs: config.spontaneousMaxMs ?? 30000,
             rareChance: config.rareChance ?? 0.08,
-            fourthWallChance: config.fourthWallChance ?? 0.12,
+            fourthWallChance: config.fourthWallChance ?? 0.22,
+            devComplaintChance: config.devComplaintChance ?? 0.16,
+            emotionalChance: config.emotionalChance ?? 0.12,
             debugLogs: config.debugLogs ?? false,
         };
 
         this.byLangId = {
-            hinglish: new Map(BANKS.hinglish.map((d) => [d.id, d])),
-            marnglish: new Map(BANKS.marnglish.map((d) => [d.id, d])),
+            hindi: new Map(BANKS.hindi.map((d) => [d.id, d])),
+            marathi: new Map(BANKS.marathi.map((d) => [d.id, d])),
         };
 
         this.language = this._loadLanguage();
         this.states = {
-            hinglish: this._loadBagState('hinglish'),
-            marnglish: this._loadBagState('marnglish'),
+            hindi: this._loadBagState('hindi'),
+            marathi: this._loadBagState('marathi'),
         };
 
         // Session personality memory & mood progression
@@ -81,19 +91,24 @@ export class DialogueManager {
         this.lastAnyTriggerMs = 0;
         this.lastOrdinaryTriggerMs = 0;
         this.lastPlayerActionMs = performance.now();
+        this.longDecisionFired = false;
         this.nextSpontaneousMs = this._rollSpontaneousDelay();
         this.idleCount = 0;
         this.wasChased = false;
         this.lastNearMissAtMs = 0;
+        this.lastUnexpectedAtMs = 0;
         this.lastPlayedLine = null;
     }
 
     _loadLanguage() {
         try {
             const raw = localStorage.getItem(LANG_KEY);
-            return raw === 'marnglish' ? 'marnglish' : 'hinglish';
+            if (!raw) return 'hindi';
+            const clean = normalizeDialogueLang(raw);
+            if (raw !== clean) localStorage.setItem(LANG_KEY, clean);
+            return clean;
         } catch {
-            return 'hinglish';
+            return 'hindi';
         }
     }
 
@@ -118,7 +133,6 @@ export class DialogueManager {
                 if (parsed && Array.isArray(parsed.unusedBag) && Array.isArray(parsed.playedIds)) {
                     const playedSet = new Set(parsed.playedIds.filter((id) => validIds.has(id)));
                     const unusedSet = new Set(parsed.unusedBag.filter((id) => validIds.has(id) && !playedSet.has(id)));
-                    // Smart merge: append newly added IDs to unused pool without resetting progress!
                     const newIds = [];
                     for (const id of validIds) {
                         if (!playedSet.has(id) && !unusedSet.has(id)) {
@@ -167,26 +181,13 @@ export class DialogueManager {
         }
     }
 
-    _activeState() {
-        return this.states[this.language];
-    }
-
-    _activeBank() {
-        return BANKS[this.language];
-    }
-
-    _activeMap() {
-        return this.byLangId[this.language];
-    }
-
     getLanguage() {
         return this.language;
     }
 
     setLanguage(lang) {
-        const clean = lang === 'marnglish' ? 'marnglish' : 'hinglish';
+        const clean = normalizeDialogueLang(lang);
         if (this.language === clean) return clean;
-        // Stop any currently playing old-language voice cleanly on live switch
         this.audio?.voice?.stopCurrent?.();
         this.language = clean;
         this._saveLanguage(clean);
@@ -224,13 +225,15 @@ export class DialogueManager {
     }
 
     getTotalDialogueCount(lang = this.language) {
-        return (BANKS[lang] || DIALOGUES).length;
+        const clean = normalizeDialogueLang(lang);
+        return (BANKS[clean] || DIALOGUES).length;
     }
 
     getDebugStats(lang = this.language) {
-        const st = this.states[lang];
-        const bank = BANKS[lang];
-        const map = this.byLangId[lang];
+        const clean = normalizeDialogueLang(lang);
+        const st = this.states[clean];
+        const bank = BANKS[clean];
+        const map = this.byLangId[clean];
         const byCatUnused = {};
         for (const d of bank) byCatUnused[d.category] = 0;
         for (const id of st.unusedBag) {
@@ -238,7 +241,7 @@ export class DialogueManager {
             if (item) byCatUnused[item.category] = (byCatUnused[item.category] || 0) + 1;
         }
         return {
-            language: lang,
+            language: clean,
             cycle: st.cycleNumber,
             total: bank.length,
             played: st.playedInCycle.size,
@@ -262,7 +265,6 @@ export class DialogueManager {
         );
     }
 
-    /** Selects the best UNUSED dialogue without removing it yet (commit happens on playback success!). */
     _peekUnused(category, preferTones = null, lang = this.language) {
         const st = this.states[lang];
         const map = this.byLangId[lang];
@@ -284,26 +286,23 @@ export class DialogueManager {
             return matches[0];
         };
 
-        // 1. Exact category match
         let chosen = findInBag(category, preferTones);
-        // 2. Contextual fallback categories
         if (!chosen) {
             for (const fb of (CATEGORY_FALLBACK_GROUPS[category] || [])) {
                 chosen = findInBag(fb, null);
                 if (chosen) break;
             }
         }
-        // 3. Any remaining unused line in global cycle (zero early repeats!)
         if (!chosen && st.unusedBag.length > 0) {
             chosen = map.get(st.unusedBag[0]);
         }
         return chosen || null;
     }
 
-    /** Commits a dialogue as played ONLY after successful audio playback begins. */
     markPlayed(lineObj, lang = this.language) {
         if (!lineObj) return;
-        const st = this.states[lang];
+        const clean = normalizeDialogueLang(lang);
+        const st = this.states[clean];
         const idx = st.unusedBag.indexOf(lineObj.id);
         if (idx >= 0) {
             st.unusedBag.splice(idx, 1);
@@ -315,16 +314,16 @@ export class DialogueManager {
         st.recentHistory = [...st.recentHistory.slice(-14), lineObj.id];
         st.categoryPlayed[lineObj.category] = (st.categoryPlayed[lineObj.category] || 0) + 1;
         this.lastPlayedLine = lineObj;
-        this._saveBagState(lang);
+        this._saveBagState(clean);
 
         if (this.config.debugLogs) {
-            console.debug(`[Dialogue:${lang}] #${lineObj.id} (${lineObj.category}/${lineObj.tone}) | cycle=${st.cycleNumber} played=${st.playedInCycle.size}/${BANKS[lang].length} unused=${st.unusedBag.length}`);
+            console.debug(`[Dialogue:${clean}] ${lineObj.id} (${lineObj.category}/${lineObj.tone}) | cycle=${st.cycleNumber} played=${st.playedInCycle.size}/${BANKS[clean].length} unused=${st.unusedBag.length}`);
         }
     }
 
     _canFire(priority) {
         if (!this.audio?.voice || this.audio.voice.muted || this.audio.voice.volume <= 0.01) return false;
-        if (this.audio.voice.isSpeaking) return false; // never interrupt active speech
+        if (this.audio.voice.isSpeaking) return false;
         const now = performance.now();
         if (priority >= PRIORITY.HIGH) {
             return (now - this.lastAnyTriggerMs) >= this.config.highPriorityGapMs;
@@ -343,7 +342,6 @@ export class DialogueManager {
         this.lastAnyTriggerMs = now;
         if (priority < PRIORITY.HIGH) this.lastOrdinaryTriggerMs = now;
 
-        // Mark played strictly inside onPlayed callback once playback actually succeeds!
         this.audio.voice.playDialogueLine(line, priority, {
             language: lang,
             onPlayed: (playedLine) => this.markPlayed(playedLine, lang),
@@ -356,6 +354,7 @@ export class DialogueManager {
         this.cleanCheckpoints = 0;
         this.recentShifts = [];
         this.idleCount = 0;
+        this.longDecisionFired = false;
         this.wasChased = false;
         this.lastPlayerActionMs = performance.now();
         this.nextSpontaneousMs = this._rollSpontaneousDelay();
@@ -365,6 +364,7 @@ export class DialogueManager {
     notePlayerAction() {
         this.lastPlayerActionMs = performance.now();
         this.idleCount = 0;
+        this.longDecisionFired = false;
     }
 
     noteJump() {
@@ -379,8 +379,19 @@ export class DialogueManager {
         this.recentShifts.push({ t: now, dir: directionId });
         this.recentShifts = this.recentShifts.filter((s) => now - s.t < 2400);
         if (this.recentShifts.length >= 4 && Math.random() < 0.55) {
-            this._trigger('GRAVITY_MISTAKE', PRIORITY.MEDIUM, ['ANNOYED', 'SARCASTIC']);
+            this._trigger('WRONG_GRAVITY_SWITCH', PRIORITY.MEDIUM, ['CONFUSED', 'FRUSTRATED', 'SARCASTIC']);
         }
+    }
+
+    onUnexpectedEvent() {
+        const now = performance.now();
+        if (now - this.lastUnexpectedAtMs < 7500) return null;
+        this.lastUnexpectedAtMs = now;
+        return this._trigger('UNEXPECTED_SITUATION', PRIORITY.MEDIUM, ['SHOUTING', 'CONFUSED', 'LAUGHING', 'EXCITED']);
+    }
+
+    onRobotEncounter() {
+        return this._trigger('ROBOT_ENCOUNTER', PRIORITY.MEDIUM, ['WHISPERING', 'SHOUTING', 'SARCASTIC']);
     }
 
     onDeath(reason = 'OUT OF BOUNDS') {
@@ -398,34 +409,36 @@ export class DialogueManager {
         const recentBadShift = (now - this.lastShiftAtMs) < 2500;
 
         if (this.consecutiveDeaths === 1) {
-            if (isRobot) return this._trigger('ROBOT_DEATH', PRIORITY.HIGH, ['SURPRISED', 'SARCASTIC']);
-            if (recentBadShift) return this._trigger('GRAVITY_MISTAKE', PRIORITY.HIGH, ['SURPRISED', 'SARCASTIC']);
-            if (forgotJump) return this._trigger('FORGOT_JUMP', PRIORITY.HIGH, ['DISAPPOINTED', 'SARCASTIC']);
-            return this._trigger('FALL_DEATH', PRIORITY.HIGH, ['DISAPPOINTED', 'SARCASTIC']);
+            if (isRobot) return this._trigger('ROBOT_ENCOUNTER', PRIORITY.HIGH, ['SURPRISED', 'SARCASTIC', 'ANGRY']);
+            if (recentBadShift) return this._trigger('WRONG_GRAVITY_SWITCH', PRIORITY.HIGH, ['CONFUSED', 'SARCASTIC', 'FRUSTRATED']);
+            if (forgotJump) return this._trigger('STUPID_DECISION', PRIORITY.HIGH, ['DISAPPOINTED', 'SARCASTIC', 'CONFUSED']);
+            return this._trigger('DEATH_REACTION', PRIORITY.HIGH, ['DISAPPOINTED', 'SARCASTIC', 'CONFUSED']);
         }
         if (this.consecutiveDeaths >= 7) {
-            if (Math.random() < this.config.fourthWallChance + 0.14) {
-                return this._trigger('FOURTH_WALL', PRIORITY.CRITICAL);
-            }
-            return this._trigger('REPEATED_DEATH', PRIORITY.CRITICAL, ['ANGRY', 'FRUSTRATED', 'DISAPPOINTED', 'BORED']);
+            const roll = Math.random();
+            if (roll < 0.16) return this._trigger('EMOTIONAL_MOMENT', PRIORITY.CRITICAL);
+            if (roll < 0.34) return this._trigger('DEVELOPER_COMPLAINT', PRIORITY.CRITICAL);
+            if (roll < 0.52) return this._trigger('SAVAGE_ROASTING', PRIORITY.CRITICAL);
+            if (roll < 0.68) return this._trigger('FOURTH_WALL_CHAT', PRIORITY.CRITICAL);
+            return this._trigger('REPEATED_DEATH', PRIORITY.CRITICAL, ['ANGRY', 'SHOUTING', 'EMOTIONALLY_EXHAUSTED', 'FRUSTRATED']);
         }
         if (this.consecutiveDeaths >= 4) {
-            if (Math.random() < 0.25) {
-                return this._trigger(isRobot ? 'ROBOT_DEATH' : (recentBadShift ? 'GRAVITY_MISTAKE' : 'FALL_DEATH'), PRIORITY.CRITICAL, ['ANGRY', 'LOUD', 'FRUSTRATED']);
-            }
-            return this._trigger('REPEATED_DEATH', PRIORITY.CRITICAL, ['FRUSTRATED', 'ANGRY', 'ANNOYED']);
+            const roll = Math.random();
+            if (roll < 0.25) return this._trigger('SAVAGE_ROASTING', PRIORITY.CRITICAL, ['SARCASTIC', 'ANGRY', 'LAUGHING']);
+            if (roll < 0.42) return this._trigger('DEVELOPER_COMPLAINT', PRIORITY.CRITICAL, ['FRUSTRATED', 'ANGRY', 'SARCASTIC']);
+            return this._trigger('REPEATED_DEATH', PRIORITY.CRITICAL, ['FRUSTRATED', 'ANGRY', 'SHOUTING', 'DISAPPOINTED']);
         }
         if (this.consecutiveDeaths === 3) {
-            return this._trigger('REPEATED_DEATH', PRIORITY.HIGH, ['SARCASTIC', 'ANNOYED', 'FRUSTRATED']);
+            return this._trigger('REPEATED_DEATH', PRIORITY.HIGH, ['SARCASTIC', 'FRUSTRATED', 'LAUGHING']);
         }
         if (isRobot) {
             this.audio.playRobotAttackSfx?.();
-            return this._trigger('ROBOT_DEATH', PRIORITY.HIGH);
+            return this._trigger('ROBOT_ENCOUNTER', PRIORITY.HIGH);
         }
-        if (recentBadShift) return this._trigger('GRAVITY_MISTAKE', PRIORITY.HIGH);
-        if (forgotJump) return this._trigger('FORGOT_JUMP', PRIORITY.HIGH);
-        if (Math.random() < this.config.rareChance) return this._trigger('RARE_SPECIAL', PRIORITY.HIGH);
-        return this._trigger('FALL_DEATH', PRIORITY.HIGH);
+        if (recentBadShift) return this._trigger('WRONG_GRAVITY_SWITCH', PRIORITY.HIGH);
+        if (forgotJump) return this._trigger('STUPID_DECISION', PRIORITY.HIGH);
+        if (Math.random() < this.config.rareChance) return this._trigger('RARE_EASTER_EGG', PRIORITY.HIGH);
+        return this._trigger('DEATH_REACTION', PRIORITY.HIGH);
     }
 
     onNearMiss() {
@@ -433,11 +446,11 @@ export class DialogueManager {
         if (now - this.lastNearMissAtMs < 6000) return null;
         this.lastNearMissAtMs = now;
         this.audio.playNearMissSfx?.();
-        return this._trigger('NEAR_DEATH', PRIORITY.MEDIUM, ['SURPRISED', 'EXCITED']);
+        return this._trigger('NEAR_DEATH', PRIORITY.MEDIUM, ['SHOUTING', 'WHISPERING', 'EXCITED', 'LAUGHING']);
     }
 
     onUnexpectedSurvival() {
-        return this._trigger('UNEXPECTED_SURVIVAL', PRIORITY.HIGH, ['SURPRISED', 'EXCITED', 'SARCASTIC']);
+        return this._trigger('LUCKY_ESCAPE', PRIORITY.HIGH, ['LAUGHING', 'EXCITED', 'GENUINELY_IMPRESSED', 'CONFUSED']);
     }
 
     onSectionComplete() {
@@ -445,53 +458,68 @@ export class DialogueManager {
         this.consecutiveDeaths = 0;
         this.notePlayerAction();
         this._updateMood();
-        return this._trigger('GOOD_PLAY', PRIORITY.MEDIUM, this.mood === 'CONFIDENT' ? ['CONFIDENT', 'EXCITED'] : null);
+        if (this.cleanCheckpoints >= 2) {
+            return this._trigger('WINNING_STREAK', PRIORITY.MEDIUM, ['EXCITED', 'GENUINELY_IMPRESSED', 'LAUGHING', 'SHOUTING']);
+        }
+        return this._trigger('PERFECT_MOVE', PRIORITY.MEDIUM, ['GENUINELY_IMPRESSED', 'EXCITED', 'SARCASTIC']);
     }
 
     onPerfectMove() {
         this.consecutiveDeaths = 0;
         this._updateMood();
         this.audio.playAchievementSfx?.();
-        return this._trigger('PERFECT_MOVE', PRIORITY.HIGH, ['EXCITED', 'SURPRISED']);
+        return this._trigger('PERFECT_MOVE', PRIORITY.HIGH, ['EXCITED', 'GENUINELY_IMPRESSED', 'LAUGHING']);
     }
 
     onLevelComplete(deaths = 0) {
         this.consecutiveDeaths = 0;
         this.notePlayerAction();
         this._updateMood();
-        if (deaths === 0) return this._trigger('LEVEL_COMPLETE', PRIORITY.CRITICAL, ['EXCITED', 'SURPRISED']);
-        return this._trigger('LEVEL_COMPLETE', PRIORITY.CRITICAL);
+        if (deaths === 0) return this._trigger('LEVEL_COMPLETION', PRIORITY.CRITICAL, ['EXCITED', 'SHOUTING', 'GENUINELY_IMPRESSED']);
+        if (deaths >= 6 && Math.random() < 0.35) return this._trigger('EMOTIONAL_MOMENT', PRIORITY.CRITICAL);
+        return this._trigger('LEVEL_COMPLETION', PRIORITY.CRITICAL);
     }
 
     onHighScore() {
         this.consecutiveDeaths = 0;
         this._updateMood();
         this.audio.playHighScoreSfx?.();
-        return this._trigger('HIGH_SCORE', PRIORITY.CRITICAL, ['EXCITED', 'SURPRISED']);
+        return this._trigger('WINNING_STREAK', PRIORITY.CRITICAL, ['EXCITED', 'SHOUTING', 'GENUINELY_IMPRESSED']);
     }
 
     onSecretDiscovery() {
         this.notePlayerAction();
-        return this._trigger('SECRET_DISCOVERY', PRIORITY.MEDIUM, ['SURPRISED', 'EXCITED', 'CONFIDENT']);
+        return this._trigger('HIDDEN_DISCOVERY', PRIORITY.MEDIUM, ['EXCITED', 'WHISPERING', 'GENUINELY_IMPRESSED', 'CURIOUS']);
     }
 
     updateIdle(isPlaying, isPausedOrModal) {
         if (!isPlaying || isPausedOrModal) return null;
         const now = performance.now();
         const idleMs = now - this.lastPlayerActionMs;
+        // Fire a single thoughtful nudge before full AFK inactivity kick-in
+        if (!this.longDecisionFired && idleMs >= this.config.longDecisionMs && idleMs < this.config.idleFirstMs) {
+            this.longDecisionFired = true;
+            return this._trigger('LONG_DECISION_MAKING', PRIORITY.IDLE);
+        }
         const idleThreshold = this.idleCount === 0 ? this.config.idleFirstMs : this.config.idleRepeatMs;
         if (idleMs >= idleThreshold) {
             this.lastPlayerActionMs = now;
             this.idleCount += 1;
-            if (Math.random() < this.config.fourthWallChance) return this._trigger('FOURTH_WALL', PRIORITY.IDLE);
-            return this._trigger('IDLE', PRIORITY.IDLE);
+            const r = Math.random();
+            if (r < 0.20) return this._trigger('FOURTH_WALL_CHAT', PRIORITY.IDLE);
+            if (r < 0.34) return this._trigger('DEVELOPER_COMPLAINT', PRIORITY.IDLE);
+            return this._trigger('PLAYER_INACTIVITY', PRIORITY.IDLE);
         }
         if ((now - this.lastOrdinaryTriggerMs) >= this.nextSpontaneousMs && (now - this.lastAnyTriggerMs) >= this.config.ordinaryCooldownMs) {
             this.nextSpontaneousMs = this._rollSpontaneousDelay();
             const roll = Math.random();
-            if (roll < this.config.rareChance) return this._trigger('RARE_SPECIAL', PRIORITY.SPONTANEOUS);
-            if (roll < this.config.rareChance + this.config.fourthWallChance) return this._trigger('FOURTH_WALL', PRIORITY.SPONTANEOUS);
-            return this._trigger('RANDOM_OBSERVATION', PRIORITY.SPONTANEOUS);
+            if (roll < this.config.rareChance) return this._trigger('RARE_EASTER_EGG', PRIORITY.SPONTANEOUS);
+            if (roll < this.config.rareChance + this.config.emotionalChance) return this._trigger('EMOTIONAL_MOMENT', PRIORITY.SPONTANEOUS);
+            if (roll < this.config.rareChance + this.config.emotionalChance + this.config.devComplaintChance) return this._trigger('DEVELOPER_COMPLAINT', PRIORITY.SPONTANEOUS);
+            if (roll < this.config.rareChance + this.config.emotionalChance + this.config.devComplaintChance + this.config.fourthWallChance) {
+                return this._trigger('FOURTH_WALL_CHAT', PRIORITY.SPONTANEOUS);
+            }
+            return this._trigger('RANDOM_CONVERSATION', PRIORITY.SPONTANEOUS);
         }
         return null;
     }
@@ -500,6 +528,7 @@ export class DialogueManager {
         if (anyChasing && !this.wasChased) {
             this.audio.playRobotDetectSfx?.();
             this.audio.setIntensity('DANGER');
+            this.onRobotEncounter();
         } else if (!anyChasing && this.wasChased) {
             this.audio.setIntensity('ACTIVE');
             this.onUnexpectedSurvival();

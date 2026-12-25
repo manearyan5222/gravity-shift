@@ -261,6 +261,7 @@ kbd {
 }
 
 .voice-caption.tone-angry,
+.voice-caption.tone-shouting,
 .voice-caption.tone-loud,
 .voice-caption.tone-frustrated {
     border-color: rgba(248, 113, 113, 0.72);
@@ -268,6 +269,7 @@ kbd {
 }
 
 .voice-caption.tone-excited,
+.voice-caption.tone-genuinely_impressed,
 .voice-caption.tone-celebratory {
     border-color: rgba(74, 222, 128, 0.72);
     color: #dcfce7;
@@ -279,12 +281,20 @@ kbd {
     color: #f3e8ff;
 }
 
-.voice-caption.tone-surprised {
+.voice-caption.tone-surprised,
+.voice-caption.tone-laughing {
     border-color: rgba(251, 191, 36, 0.78);
     color: #fef9c3;
 }
 
+.voice-caption.tone-confused,
+.voice-caption.tone-curious {
+    border-color: rgba(56, 189, 248, 0.78);
+    color: #e0f2fe;
+}
+
 .voice-caption.tone-disappointed,
+.voice-caption.tone-emotionally_exhausted,
 .voice-caption.tone-bored {
     border-color: rgba(148, 163, 184, 0.65);
     color: #e2e8f0;

@@ -1,8 +1,11 @@
 /**
- * Real Voice Playback + Subtle Sci-Fi Com-Link Engine.
- * Plays pre-generated offline Indian Gen-Z Hinglish robot-speaker MP3 clips from assets/voice/
- * with a small LRU decoded buffer cache, smooth music ducking, anti-overlap priority control,
- * subtle helmet mic activation chirp, and Web Speech API fallback if audio decode fails.
+ * Real Voice Playback + Ultra-Light Warm Speaker Engine (Svara-TTS v1 ready).
+ *
+ * - Reads assets/voice/svara/manifest.json lazily once so missing Svara MP3s NEVER spam 404 console errors.
+ * - When a Svara-TTS clip is installed in the manifest, plays it offline with LRU buffer caching (max 18),
+ *   smooth music ducking, crisp micro-chirp, caption sync, and strict anti-overlap priority control.
+ * - If a clip is not yet installed (e.g. before running the Colab T4 notebook), falls back cleanly to
+ *   browser Web Speech API (hi-IN / mr-IN) with per-emotion rate & pitch shaping across all 12 emotions.
  */
 export class VoiceManager {
     constructor(audioManager) {
@@ -12,7 +15,7 @@ export class VoiceManager {
         this.volume = this._loadNumber('gs_voice_vol', 0.85);
         this.muted = this._loadBool('gs_voice_mute', false);
 
-        this.bufferCache = new Map(); // url -> AudioBuffer (LRU max 18 entries)
+        this.bufferCache = new Map();
         this.maxCache = 18;
         this.currentSource = null;
         this.currentPriority = 0;
@@ -29,6 +32,9 @@ export class VoiceManager {
         this.onCaption = null;
         this._speakSeq = 0;
         this._duckTimer = null;
+
+        this._manifestPromise = null;
+        this._installedIds = null; // Set of installed clip IDs (e.g. 'HI-001', 'MR-001')
     }
 
     _loadNumber(key, fallback) {
@@ -55,6 +61,30 @@ export class VoiceManager {
         } catch {
             // Ignore
         }
+    }
+
+    async _ensureManifest() {
+        if (this._installedIds) return this._installedIds;
+        if (!this._manifestPromise) {
+            this._manifestPromise = fetch('./assets/voice/svara/manifest.json', { cache: 'no-cache' })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data) => {
+                    const ids = new Set();
+                    if (data && Array.isArray(data.hi)) for (const id of data.hi) ids.add(String(id));
+                    if (data && Array.isArray(data.mr)) for (const id of data.mr) ids.add(String(id));
+                    this._installedIds = ids;
+                    return ids;
+                })
+                .catch(() => {
+                    this._installedIds = new Set();
+                    return this._installedIds;
+                });
+        }
+        return this._manifestPromise;
+    }
+
+    hasInstalledVoicePack() {
+        return Boolean(this._installedIds && this._installedIds.size > 0);
     }
 
     attachContext(ctx, destination = null) {
@@ -122,7 +152,7 @@ export class VoiceManager {
     async _loadBuffer(url) {
         if (this.bufferCache.has(url)) {
             const cached = this.bufferCache.get(url);
-            this._cacheSet(url, cached); // refresh LRU
+            this._cacheSet(url, cached);
             return cached;
         }
         const ctx = this.audio.ctx;
@@ -137,28 +167,25 @@ export class VoiceManager {
 
     preload(urls = []) {
         if (!this.audio.ctx || this.muted) return;
-        for (const u of urls.slice(0, 6)) {
-            if (!this.bufferCache.has(u)) {
-                this._loadBuffer(u).catch(() => {});
+        this._ensureManifest().then((ids) => {
+            if (!ids || ids.size === 0) return;
+            for (const u of urls.slice(0, 6)) {
+                const m = String(u).match(/(HI|MR)-\d{3}/);
+                if (m && ids.has(m[0]) && !this.bufferCache.has(u)) {
+                    this._loadBuffer(u).catch(() => {});
+                }
             }
-        }
+        });
     }
 
-    /**
-     * Plays a real spoken Hinglish dialogue line with music ducking, helmet com-link chirp,
-     * caption sync, and priority protection (never overlaps multiple lines!).
-     */
     async playDialogueLine(lineObj, priority = 2, opts = {}) {
         if (!lineObj) return false;
-        if (this.muted || this.volume <= 0.01) {
-            return false;
-        }
-        // Strict anti-interrupt rule: never cut off an already-playing voice line
-        if (this.isSpeaking) {
-            return false;
-        }
+        if (this.muted || this.volume <= 0.01) return false;
+        if (this.isSpeaking) return false;
+
         const onPlayed = typeof opts.onPlayed === 'function' ? opts.onPlayed : null;
-        const lang = opts.language || 'hinglish';
+        const lang = opts.language || 'hindi';
+        const isMarathi = lang === 'marathi' || lang === 'marnglish';
 
         const seq = ++this._speakSeq;
         this.isSpeaking = true;
@@ -167,75 +194,98 @@ export class VoiceManager {
         this.lastPlayedTag = lineObj.category;
         this.playCount += 1;
 
-        // Subtle caption display immediately on trigger
         if (this.onCaption) {
-            this.onCaption(lineObj.text, lineObj.tone, 2.8);
+            this.onCaption(lineObj.text, lineObj.tone, 3.0);
         }
 
         const ctx = this.audio.ctx;
         if (ctx && ctx.state === 'running' && lineObj.file) {
-            this.attachContext(ctx);
-            try {
-                const buf = await this._loadBuffer(lineObj.file);
-                if (seq !== this._speakSeq || this.muted || this.audio.isSuspended || this.audio.isShutdown) {
-                    if (seq === this._speakSeq) {
-                        this.isSpeaking = false;
-                        this.currentPriority = 0;
-                    }
-                    return false;
+            const installed = await this._ensureManifest();
+            const hasClip = installed.has(lineObj.id);
+            if (seq !== this._speakSeq || this.muted || this.audio.isSuspended || this.audio.isShutdown) {
+                if (seq === this._speakSeq) {
+                    this.isSpeaking = false;
+                    this.currentPriority = 0;
                 }
-                if (buf && this.voiceGain) {
-                    // Duck background music smoothly before speaking
-                    this.audio.setDucking?.(true);
-                    // Brief futuristic com-link activation chirp (only ~40ms)
-                    this.audio.playVoiceActivate?.();
-
-                    const src = ctx.createBufferSource();
-                    src.buffer = buf;
-                    src.connect(this.voiceGain);
-                    this.currentSource = src;
-
-                    if (this.onCaption) {
-                        this.onCaption(lineObj.text, lineObj.tone, Math.max(2.0, buf.duration + 0.55));
+                return false;
+            }
+            if (hasClip) {
+                this.attachContext(ctx);
+                try {
+                    const buf = await this._loadBuffer(lineObj.file);
+                    if (seq !== this._speakSeq || this.muted || this.audio.isSuspended || this.audio.isShutdown) {
+                        if (seq === this._speakSeq) {
+                            this.isSpeaking = false;
+                            this.currentPriority = 0;
+                        }
+                        return false;
                     }
+                    if (buf && this.voiceGain) {
+                        this.audio.setDucking?.(true);
+                        this.audio.playVoiceActivate?.();
 
-                    src.onended = () => {
-                        if (seq !== this._speakSeq) return;
-                        this.currentSource = null;
-                        this.isSpeaking = false;
-                        this.currentPriority = 0;
-                        this.lastSpeakEndMs = performance.now();
-                        this.audio.setDucking?.(false);
-                    };
+                        const src = ctx.createBufferSource();
+                        src.buffer = buf;
+                        src.connect(this.voiceGain);
+                        this.currentSource = src;
 
-                    // Safety fallback unlock in case onended is skipped on background/tab switch
-                    this._duckTimer = setTimeout(() => {
-                        if (seq === this._speakSeq && this.isSpeaking) {
+                        if (this.onCaption) {
+                            this.onCaption(lineObj.text, lineObj.tone, Math.max(2.2, buf.duration + 0.55));
+                        }
+
+                        src.onended = () => {
+                            if (seq !== this._speakSeq) return;
                             this.currentSource = null;
                             this.isSpeaking = false;
                             this.currentPriority = 0;
                             this.lastSpeakEndMs = performance.now();
                             this.audio.setDucking?.(false);
-                        }
-                    }, Math.ceil((buf.duration + 0.8) * 1000));
+                        };
 
-                    src.start(ctx.currentTime + 0.03);
-                    if (onPlayed) onPlayed(lineObj);
-                    return true;
+                        this._duckTimer = setTimeout(() => {
+                            if (seq === this._speakSeq && this.isSpeaking) {
+                                this.currentSource = null;
+                                this.isSpeaking = false;
+                                this.currentPriority = 0;
+                                this.lastSpeakEndMs = performance.now();
+                                this.audio.setDucking?.(false);
+                            }
+                        }, Math.ceil((buf.duration + 0.9) * 1000));
+
+                        src.start(ctx.currentTime + 0.03);
+                        if (onPlayed) onPlayed(lineObj);
+                        return true;
+                    }
+                } catch {
+                    // Fall through to Web Speech fallback
                 }
-            } catch {
-                // Fall through to Web Speech API fallback
             }
         }
 
-        // Graceful fallback if local MP3 cannot be decoded (e.g., older browser codec restriction)
         if (seq === this._speakSeq) {
-            return this._speakFallbackTTS(lineObj, seq, lang, onPlayed);
+            return this._speakFallbackTTS(lineObj, seq, isMarathi ? 'marathi' : 'hindi', onPlayed);
         }
         return false;
     }
 
-    _speakFallbackTTS(lineObj, seq, lang = 'hinglish', onPlayed = null) {
+    _fallbackProsody(tone) {
+        switch (tone) {
+            case 'SHOUTING': return { rate: 1.18, pitch: 1.12, vol: 1.0 };
+            case 'ANGRY': return { rate: 1.12, pitch: 0.96, vol: 1.0 };
+            case 'FRUSTRATED': return { rate: 1.08, pitch: 0.98, vol: 0.95 };
+            case 'EXCITED': return { rate: 1.14, pitch: 1.10, vol: 1.0 };
+            case 'LAUGHING': return { rate: 1.10, pitch: 1.08, vol: 0.95 };
+            case 'GENUINELY_IMPRESSED': return { rate: 1.00, pitch: 1.03, vol: 0.95 };
+            case 'WHISPERING': return { rate: 0.92, pitch: 0.94, vol: 0.65 };
+            case 'DISAPPOINTED': return { rate: 0.93, pitch: 0.92, vol: 0.85 };
+            case 'EMOTIONALLY_EXHAUSTED': return { rate: 0.88, pitch: 0.89, vol: 0.80 };
+            case 'CONFUSED': return { rate: 1.02, pitch: 1.06, vol: 0.95 };
+            case 'CURIOUS': return { rate: 1.00, pitch: 1.04, vol: 0.92 };
+            default: return { rate: 1.03, pitch: 1.0, vol: 0.92 };
+        }
+    }
+
+    _speakFallbackTTS(lineObj, seq, lang = 'hindi', onPlayed = null) {
         try {
             if (!('speechSynthesis' in window)) {
                 this.isSpeaking = false;
@@ -245,14 +295,15 @@ export class VoiceManager {
             }
             const utt = new SpeechSynthesisUtterance(lineObj.text);
             const voices = window.speechSynthesis.getVoices() || [];
-            const inVoice = lang === 'marnglish'
+            const inVoice = lang === 'marathi'
                 ? (voices.find((v) => /mr[-_]IN/i.test(v.lang)) || voices.find((v) => /hi[-_]IN/i.test(v.lang)) || voices.find((v) => /en[-_]IN/i.test(v.lang)))
                 : (voices.find((v) => /hi[-_]IN/i.test(v.lang)) || voices.find((v) => /en[-_]IN/i.test(v.lang)));
             if (inVoice) utt.voice = inVoice;
-            utt.lang = inVoice?.lang || (lang === 'marnglish' ? 'mr-IN' : 'hi-IN');
-            utt.volume = Math.max(0, Math.min(1, this.volume));
-            utt.rate = lineObj.tone === 'BORED' ? 0.92 : (lineObj.tone === 'LOUD' || lineObj.tone === 'EXCITED' ? 1.15 : 1.05);
-            utt.pitch = lineObj.tone === 'ANGRY' || lineObj.tone === 'FRUSTRATED' ? 1.05 : 1.0;
+            utt.lang = inVoice?.lang || (lang === 'marathi' ? 'mr-IN' : 'hi-IN');
+            const p = this._fallbackProsody(lineObj.tone);
+            utt.volume = Math.max(0, Math.min(1, this.volume * p.vol));
+            utt.rate = p.rate;
+            utt.pitch = p.pitch;
 
             this.audio.setDucking?.(true);
             utt.onend = utt.onerror = () => {
@@ -273,7 +324,6 @@ export class VoiceManager {
         }
     }
 
-    // Lightweight crystalline action micro-chimes kept ONLY when no spoken dialogue is active
     _playMicroChime(notes = []) {
         const ctx = this.audio.ctx;
         if (!ctx || this.muted || this.volume <= 0.01 || this.isSpeaking) return;

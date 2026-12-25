@@ -193,16 +193,19 @@ export class GameManager {
                 this.particles.emitBurst(pos, 0x34d399, 20, 6.0, 0.14, 0.5);
                 this.particles.emitRing(pos, this.player.gravity.getTargetUp(), 0x10b981, 3.6, 0.45);
                 this.ui.showBanner('HELPER BOT ASSIST: AERO + MAGNET!', '#34d399', 1.5);
+                this.audio.dialogue.onRobotEncounter();
             },
             onBumperHit: (pos) => {
                 this.audio.playBounce();
                 this.particles.emitBurst(pos, 0xfbbf24, 16, 6.2, 0.14, 0.45);
                 this.particles.emitRing(pos, this.player.gravity.getTargetUp(), 0xf59e0b, 2.8, 0.35);
+                this.audio.dialogue.onUnexpectedEvent();
             },
             onPuzzlePhaseShift: (phase) => {
                 this.audio.playShiftTick(true);
                 const letters = ['A', 'B', 'C', 'D'];
                 this.ui.showBanner(`ARENA SHIFT → PHASE ${letters[phase] || phase + 1}`, '#2dd4bf', 1.0);
+                if (Math.random() < 0.25) this.audio.dialogue.onUnexpectedEvent();
             },
             onPuzzleWarningTick: () => {
                 this.audio.playShiftTick(false);
@@ -412,10 +415,10 @@ export class GameManager {
                 this.ui.setDialogueLanguage(applied);
                 this.audio.playMenuClick();
                 this.ui.showVoiceCaption(
-                    applied === 'marnglish'
-                        ? 'मराठी + English (Marnglish) active! Chal suru karuya!'
-                        : 'Hinglish mode active! Chal shuru karte hain!',
-                    'CONFIDENT',
+                    applied === 'marathi'
+                        ? 'Marathi active! Chal suru karuya!'
+                        : 'Hindi active! Chal shuru karte hain!',
+                    'GENUINELY_IMPRESSED',
                     2.6
                 );
             },
