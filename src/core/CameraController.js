@@ -21,6 +21,7 @@ export class CameraController {
         this.currentBasisQuat = new THREE.Quaternion();
         this.smoothedPivot = new THREE.Vector3();
         this.currentDist = this.distance;
+        this.focusRightFrac = 0.5; // 0.5 = centered; <0.5 frames subject cleanly to the left (e.g. Customize)
         this.initialized = false;
 
         this._qYaw = new THREE.Quaternion();
@@ -163,6 +164,7 @@ export class CameraController {
         }
 
         const rayDir = lookForward.clone().negate();
+        const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this._camQuat).normalize();
 
         // Check platform occlusion along camera boom
         let targetDist = this.distance;
@@ -182,9 +184,18 @@ export class CameraController {
             this.currentDist = THREE.MathUtils.lerp(this.currentDist, targetDist, 1 - Math.exp(-8 * dt));
         }
 
-        const camPos = this.smoothedPivot.clone().addScaledVector(rayDir, this.currentDist);
+        // Slide both target & camera right along camRight when focusRightFrac < 0.5 (e.g. Customize showroom)
+        const targetPivot = this.smoothedPivot.clone();
+        if (Math.abs(this.focusRightFrac - 0.5) > 0.001 && this.camera.isPerspectiveCamera) {
+            const halfH = this.currentDist * Math.tan(THREE.MathUtils.degToRad((this.camera.fov || 60) * 0.5));
+            const halfW = halfH * (this.camera.aspect || 1.778);
+            const offsetRight = (0.5 - this.focusRightFrac) * 2 * halfW;
+            targetPivot.addScaledVector(camRight, offsetRight);
+        }
+
+        const camPos = targetPivot.clone().addScaledVector(rayDir, this.currentDist);
         this.camera.position.copy(camPos);
         this.camera.up.copy(camUp);
-        this.camera.lookAt(this.smoothedPivot);
+        this.camera.lookAt(targetPivot);
     }
 }

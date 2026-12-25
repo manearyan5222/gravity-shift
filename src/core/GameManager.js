@@ -328,19 +328,31 @@ export class GameManager {
             },
             onOpenCustomize: () => {
                 this.audio.unlock();
+                this._customizePrevCamMode = this.cameraController.mode;
                 this.state = 'CUSTOMIZE';
                 this.player.setFirstPersonMode(false);
-                this.cameraController.currentDist = 3.6;
-                this.cameraController.distance = 3.6;
-                this.cameraController.pitch = -0.1;
+                this.cameraController.setMode('THIRD_PERSON');
+                this.cameraController.currentDist = 3.55;
+                this.cameraController.distance = 3.55;
+                this.cameraController.pitch = -0.10;
+                this.cameraController.yaw = 0.35;
+                // Center pivot vertically on astronaut torso (boots + helmet fully visible in landscape)
+                this.cameraController.smoothedPivot.copy(this.player.position).add(new THREE.Vector3(0, 1.0, 0));
+                const isLandscape = window.innerWidth > window.innerHeight;
+                this.cameraController.focusRightFrac = isLandscape ? (window.innerWidth <= 960 ? 0.23 : 0.27) : 0.5;
+                this.cameraController.applyCameraTransform([], 0.016);
                 this.ui.showScreen('customize');
             },
             onCloseCustomize: () => {
                 this.state = 'MENU';
-        this.audio.setIntensity('MENU');
+                this.audio.setIntensity('MENU');
+                this.cameraController.focusRightFrac = 0.5;
                 this.cameraController.distance = 8.4;
                 this.cameraController.currentDist = 8.4;
                 this.cameraController.pitch = -0.28;
+                const restoreMode = this._customizePrevCamMode || this.cameraController.mode;
+                this._customizePrevCamMode = null;
+                this.cameraController.setMode(restoreMode);
                 this.player.setFirstPersonMode(this.cameraController.mode === 'FIRST_PERSON');
                 this._syncProfileToAccount();
                 this.ui.showScreen('mainMenu');
@@ -1826,6 +1838,7 @@ export class GameManager {
 
     returnToMainMenu() {
         this.offlineGhostRace = null;
+        this.cameraController.focusRightFrac = 0.5;
         if (this.multiplayer.room) {
             this.multiplayer.leaveRoom();
         }
@@ -2035,7 +2048,15 @@ export class GameManager {
         if (this.state === 'MENU' || this.state === 'CUSTOMIZE' || this.state === 'MP_LOBBY') {
             this.levelManager.update(dt, this.totalElapsed, 'DOWN');
             this.environment.update(dt, this.totalElapsed, null);
-            this.cameraController.yaw += dt * (this.state === 'CUSTOMIZE' ? 0.55 : 0.12);
+            if (this.state === 'CUSTOMIZE') {
+                const isLandscape = window.innerWidth > window.innerHeight;
+                this.cameraController.focusRightFrac = isLandscape ? (window.innerWidth <= 960 ? 0.23 : 0.27) : 0.5;
+                this.cameraController.smoothedPivot.copy(this.player.position).add(new THREE.Vector3(0, 1.0, 0));
+                this.cameraController.yaw += dt * 0.55;
+            } else {
+                this.cameraController.focusRightFrac = 0.5;
+                this.cameraController.yaw += dt * 0.12;
+            }
             this.cameraController.applyCameraTransform(this.levelManager.platformController.platforms, dt);
             this.postProcessor.render();
             return;
