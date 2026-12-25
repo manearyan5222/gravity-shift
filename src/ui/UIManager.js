@@ -55,6 +55,7 @@ export class UIManager {
             hudHint: document.getElementById('hud-hint'),
             hudPrompt: document.getElementById('hud-interact-prompt'),
             hudBanner: document.getElementById('hud-status-banner'),
+            hudVoiceCaption: document.getElementById('hud-voice-caption'),
             deathFlash: document.getElementById('death-flash'),
             pointerPrompt: document.getElementById('pointer-lock-hint'),
 
@@ -157,6 +158,7 @@ export class UIManager {
         };
 
         this.bannerTimer = 0;
+        this.voiceCaptionTimer = 0;
         this._bindEvents();
     }
 
@@ -973,11 +975,25 @@ export class UIManager {
         this.el.deathFlash.classList.add('active');
     }
 
+    showVoiceCaption(text, tone = 'SARCASTIC', duration = 2.8) {
+        if (!this.el.hudVoiceCaption || !text) return;
+        const safeTone = String(tone || 'sarcastic').toLowerCase().replace(/[^a-z]/g, '');
+        this.el.hudVoiceCaption.className = `voice-caption tone-${safeTone}`;
+        this.el.hudVoiceCaption.textContent = `🤖 "${text}"`;
+        this.voiceCaptionTimer = Math.max(1.8, duration);
+    }
+
     updateTimers(dt) {
         if (this.bannerTimer > 0) {
             this.bannerTimer -= dt;
             if (this.bannerTimer <= 0) {
                 this.el.hudBanner.classList.add('hidden');
+            }
+        }
+        if (this.voiceCaptionTimer > 0) {
+            this.voiceCaptionTimer -= dt;
+            if (this.voiceCaptionTimer <= 0 && this.el.hudVoiceCaption) {
+                this.el.hudVoiceCaption.classList.add('hidden');
             }
         }
     }

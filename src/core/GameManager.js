@@ -43,6 +43,9 @@ export class GameManager {
 
         // Subsystems
         this.audio = new AudioManager();
+        this.audio.voice.onCaption = (text, tone, dur) => {
+            this.ui?.showVoiceCaption(text, tone, dur);
+        };
         this.materialLib = new MaterialLibrary(this.renderer);
         this.environment = new SpaceEnvironment(this.scene, this.materialLib);
         this.postProcessor = new PostProcessor(this.renderer, this.scene, this.camera);
@@ -156,6 +159,7 @@ export class GameManager {
         this.player = new PlayerController(this.scene, {
             onJump: (pos, up) => {
                 this.audio.playJump();
+                this.audio.dialogue.noteJump();
                 this.player.triggerJumpBoostVisual();
                 this.particles.emitBurst(pos, 0x38bdf8, 12, 3.8, 0.13, 0.38, up.clone().multiplyScalar(-5.5));
                 this.particles.emitBurst(pos, 0xe0f2fe, 6, 2.2, 0.09, 0.22, up.clone().multiplyScalar(-4.0));
@@ -1496,7 +1500,8 @@ export class GameManager {
 
     _saveLevelRecord(levelId, time, coins = 0) {
         const prev = this.progress[levelId];
-        if (!prev || time < prev.bestTime) {
+        const isBest = !prev || time < prev.bestTime;
+        if (isBest) {
             this.progress[levelId] = { bestTime: time };
             try {
                 localStorage.setItem('gs_progress', JSON.stringify(this.progress));
@@ -1511,6 +1516,7 @@ export class GameManager {
             timeMs: Math.round(time * 1000),
             coins,
         });
+        return isBest;
     }
 
     resetLocalTestProgress() {
@@ -1701,6 +1707,7 @@ export class GameManager {
         this.remotePlayers.clear();
         const level = this.levelManager.loadLevel(index);
         this.environment.setBiome(level.biome || 'solar_dawn');
+        this.audio.dialogue.onLevelStart();
         this.particles.clear();
         this.environment.setPlayableBounds(this.levelManager.bounds);
         this.checkpointManager.load(level.spawn, level.initialGravity, level.checkpoints, level.goal);
@@ -1735,6 +1742,7 @@ export class GameManager {
     startInfinity() {
         const level = this.levelManager.loadEndless();
         this.environment.setBiome('emerald_canopy');
+        this.audio.dialogue.onLevelStart();
         this.particles.clear();
         this.environment.setPlayableBounds(null);
         this.checkpointManager.load(level.spawn, level.initialGravity, [], null);
@@ -1773,6 +1781,7 @@ export class GameManager {
         const arena = this.levelManager.loadPuzzleArena(index);
         const pBiomes = ['crystal_mirage', 'amethyst_rift', 'vortex_spire', 'eclipse_crown'];
         this.environment.setBiome(pBiomes[index % pBiomes.length]);
+        this.audio.dialogue.onLevelStart();
         this.particles.clear();
         this.environment.setPlayableBounds(this.levelManager.bounds);
         this.checkpointManager.load(arena.spawn, arena.initialGravity, arena.checkpoints, arena.goal);
@@ -1889,6 +1898,7 @@ export class GameManager {
             const meta = GRAVITY_DIRECTIONS[directionId];
             this.touchControls?.setActiveGravity(directionId);
             this.audio.playGravitySwitch(directionId);
+            this.audio.dialogue.noteGravityShift(directionId);
             const origin = effectPos || this.player.getCenter();
             this.particles.emitBurst(origin, meta.color, 24, 7.5, 0.16, 0.55);
             this.particles.emitRing(origin, meta.up, meta.color, 4.0, 0.48);
@@ -1931,6 +1941,9 @@ export class GameManager {
         }
 
         this.audio.playDeath();
+        const isFallDeath = /OUT OF|DRIFTED|LOST CONTACT|BOUND/i.test(reason);
+        if (isFallDeath) this.audio.playFallingSfx();
+        this.audio.dialogue.onDeath(reason);
         this.ui.triggerDeathFlash();
         const suffix = this.levelManager.isEndless
             ? 'RUN ENDED'
@@ -1950,9 +1963,16 @@ export class GameManager {
         this.touchControls.updateVisibility(false);
         this.ui.setPointerLockHint(false, false);
 
+        let isNewBest = false;
         if (this.endlessDistance > this.endlessBestDistance) {
             this.endlessBestDistance = this.endlessDistance;
             this._saveSetting('gs_endless_best', this.endlessBestDistance);
+            isNewBest = true;
+        }
+        if (isNewBest && this.endlessDistance >= 20) {
+            this.audio.dialogue.onHighScore();
+        } else {
+            this.audio.playGameOverSfx();
         }
         this._refreshAccountSummaries();
         this.account.saveRecord({
@@ -1996,6 +2016,7 @@ export class GameManager {
         }
         this.state = 'PLAYING';
         this.audio.setIntensity('ACTIVE');
+        this.audio.playRespawnSfx();
     }
 
     _completeLevel() {
@@ -2025,7 +2046,13 @@ export class GameManager {
             });
             return;
         }
-        this._saveLevelRecord(level.id, this.levelElapsed, collectedCount);
+        const hadPrev = Boolean(this.progress[level.id]);
+        const isNewBest = this._saveLevelRecord(level.id, this.levelElapsed, collectedCount);
+        if (hadPrev && isNewBest) {
+            this.audio.dialogue.onHighScore();
+        } else {
+            this.audio.dialogue.onLevelComplete(this.deaths);
+        }
 
         this.ui.showLevelComplete({
             level,
@@ -2138,6 +2165,10 @@ export class GameManager {
                     analogY: Math.max(-1, Math.min(1, (touchMove.analogY || 0) + (phoneMove.analogY || 0))),
                 };
 
+                if (combinedInput.forward || combinedInput.backward || combinedInput.left || combinedInput.right || Math.abs(combinedInput.analogX) > 0.15 || Math.abs(combinedInput.analogY) > 0.15) {
+                    this.audio.dialogue.notePlayerAction();
+                }
+
                 this.player.stepPhysics(
                     this.fixedDt,
                     combinedInput,
@@ -2190,6 +2221,7 @@ export class GameManager {
                         this.particles.emitBurst(coin.position, 0xfacc15, 22, 6.5, 0.14, 0.55);
                         this.particles.emitRing(coin.position, this.player.gravity.getTargetUp(), 0xfde047, 3.0, 0.4);
                         const allDone = this.levelManager.coinController.areAllCollected();
+                        if (allDone) this.audio.dialogue.onImpressiveMove();
                         this.ui.showBanner(
                             allDone
                                 ? 'ALL COINS COLLECTED — PORTAL UNLOCKED!'
@@ -2208,6 +2240,7 @@ export class GameManager {
                         pCenter,
                         (cp) => {
                             this.audio.playCheckpoint();
+                            this.audio.dialogue.onSectionComplete();
                             this.particles.emitBurst(cp.pos, 0x2dd4bf, 20, 5.5, 0.14, 0.55);
                             this.ui.showBanner('CHECKPOINT REACHED', '#2dd4bf', 1.3);
                         },
@@ -2244,7 +2277,10 @@ export class GameManager {
                     this.audio.setIntensity(this.levelManager.puzzleStatus?.isWarning ? 'DANGER' : 'ACTIVE');
                 } else {
                     this.ui.updatePuzzleHUD(null);
+                    const anyChasing = Boolean(this.levelManager.botController?.bots?.some((b) => b.chasing));
+                    this.audio.dialogue.updateBotThreat(anyChasing);
                 }
+                this.audio.dialogue.updateIdle(this.state === 'PLAYING', false);
 
                 if (this.offlineGhostRace) {
                     const race = this.offlineGhostRace;

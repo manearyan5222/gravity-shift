@@ -239,6 +239,53 @@ kbd {
 }
 
 /* LEVEL SELECT */
+.voice-caption {
+    position: fixed;
+    top: 112px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(86vw, 560px);
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(8, 15, 32, 0.84);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(56, 189, 248, 0.16);
+    color: #f8fafc;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.015em;
+    text-align: center;
+    pointer-events: none;
+    z-index: 42;
+    backdrop-filter: blur(8px);
+}
+
+.voice-caption.tone-angry,
+.voice-caption.tone-loud,
+.voice-caption.tone-frustrated {
+    border-color: rgba(248, 113, 113, 0.72);
+    color: #fee2e2;
+}
+
+.voice-caption.tone-excited,
+.voice-caption.tone-celebratory {
+    border-color: rgba(74, 222, 128, 0.72);
+    color: #dcfce7;
+}
+
+.voice-caption.tone-direct {
+    border-color: rgba(192, 132, 252, 0.72);
+    color: #f3e8ff;
+}
+
+@media (max-height: 460px) {
+    .voice-caption {
+        top: 66px;
+        padding: 5px 12px;
+        font-size: 0.76rem;
+    }
+}
+
 .level-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
