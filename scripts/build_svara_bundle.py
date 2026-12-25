@@ -1,9 +1,11 @@
 """Compiles scripts/svara_prompts.json (440 Devanagari lines with Svara-TTS v1 emotion tags)
 and generates notebooks/generate_svara_voices.ipynb for 1-click free Google Colab T4 batch export."""
+import base64
 import json
 import pathlib
 import re
 import sys
+import zlib
 
 ROOT = pathlib.Path(r'C:\Users\91809\.gemini\antigravity\scratch\gravity-shift')
 ART = pathlib.Path(r'C:\Users\91809\.gemini\antigravity\brain\dc6c5a46-4ff4-4d90-b511-ca48fc7ef1a5')
@@ -61,8 +63,11 @@ mr_items = load_cat(ART / 'marathi_dialogue_catalogue.md', 'mr', 'Marathi (Male)
 all_items = hi_items + mr_items
 assert len(all_items) == 440
 
+prompts_json = json.dumps(all_items, ensure_ascii=False, indent=2)
 prompts_path = ROOT / 'scripts' / 'svara_prompts.json'
-prompts_path.write_text(json.dumps(all_items, ensure_ascii=False, indent=2), encoding='utf-8')
+prompts_path.write_text(prompts_json, encoding='utf-8')
+# Compact base64+zlib blob so the Colab notebook is 100% self-contained (zero second file upload!)
+prompts_b64 = base64.b64encode(zlib.compress(json.dumps(all_items, ensure_ascii=False).encode('utf-8'), level=9)).decode('ascii')
 
 def md_cell(src: str):
     return {'cell_type': 'markdown', 'metadata': {}, 'source': [line + '\n' for line in src.splitlines()]}
@@ -86,16 +91,14 @@ nb = {
     },
     'cells': [
         md_cell(
-            '# GRAVITY SHIFT — Svara-TTS v1 Voice Generator (440 Approved Lines)\n'
+            '# GRAVITY SHIFT — Svara-TTS v1 Voice Generator (440 Approved Lines, Self-Contained)\n'
             'Generates **220 Hindi (Mumbai Hinglish)** + **220 Marathi (Mumbai/Thane Marnglish)** expressive voices using **Kenpath `svara-tts-v1` (Apache 2.0)**.\n\n'
-            '### Setup (Free Google Colab T4)\n'
-            '1. Menu → **Runtime → Change runtime type → T4 GPU**.\n'
-            '2. Run Cell 1 (install deps) → Cell 2 (upload `svara_prompts.json` from `scripts/svara_prompts.json`).\n'
-            '3. Run Cell 3 (load `svara-tts-v1` + `snac_24khz`).\n'
-            '4. Run Cell 4 (**Audition Preview**: 5 Hindi + 5 Marathi lines — listen before running full batch!).\n'
-            '5. Run Cell 5 (**Batch Generate all 440 lines** with auto-resume checkpointing — ~12–20 min on T4).\n'
-            '6. Run Cell 6 (download `gravity_shift_svara_voices.zip`), then run locally:\n'
-            '   `python scripts/install_svara_voices.py path/to/gravity_shift_svara_voices.zip --clean-legacy`'
+            '**Zero extra file uploads needed!** All 440 approved Devanagari prompts & emotion tags are embedded directly inside Cell 2.\n\n'
+            '### 3-Step Run (Free Google Colab T4)\n'
+            '1. Menu → **Runtime → Change runtime type → T4 GPU → Save**.\n'
+            '2. Click **Runtime → Run all** (Cell 4 previews 5 Hindi + 5 Marathi clips; Cell 5 generates all 440 with auto-resume; Cell 6 downloads `gravity_shift_svara_voices.zip`).\n'
+            '3. Back on your PC, run (or hand the ZIP path to Antigravity):\n'
+            '   `powershell -ExecutionPolicy Bypass -File scripts/finish_svara_upgrade.ps1 -ZipPath "C:\\path\\to\\gravity_shift_svara_voices.zip"`'
         ),
         code_cell(
             '# Cell 1: Check GPU & install exact dependencies\n'
@@ -105,9 +108,9 @@ nb = {
             'import torch; print("CUDA:", torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU")'
         ),
         code_cell(
-            '# Cell 2: Upload scripts/svara_prompts.json (or load from Google Drive)\n'
-            'import json, pathlib\n'
-            'USE_DRIVE = False  # Set True if you want auto-resume saved inside Google Drive!\n'
+            '# Cell 2: Unpack all 440 embedded prompts (zero manual upload required!)\n'
+            'import base64, json, pathlib, zlib\n'
+            'USE_DRIVE = False  # Set True to save/resume progress inside Google Drive\n'
             'if USE_DRIVE:\n'
             '    from google.colab import drive\n'
             '    drive.mount("/content/drive")\n'
@@ -116,14 +119,9 @@ nb = {
             '    OUT_DIR = pathlib.Path("/content/svara_out")\n'
             '(OUT_DIR / "hi").mkdir(parents=True, exist_ok=True)\n'
             '(OUT_DIR / "mr").mkdir(parents=True, exist_ok=True)\n'
-            'PROMPTS_PATH = pathlib.Path("/content/svara_prompts.json")\n'
-            'if not PROMPTS_PATH.exists():\n'
-            '    from google.colab import files\n'
-            '    print("Upload scripts/svara_prompts.json from your PC:")\n'
-            '    uploaded = files.upload()\n'
-            '    PROMPTS_PATH = pathlib.Path(next(iter(uploaded.keys())))\n'
-            'PROMPTS = json.loads(PROMPTS_PATH.read_text(encoding="utf-8"))\n'
-            'print(f"Loaded {len(PROMPTS)} prompts (HI={sum(1 for x in PROMPTS if x[\'lang\']==\'hi\')}, MR={sum(1 for x in PROMPTS if x[\'lang\']==\'mr\')})")'
+            f'PROMPTS_B64 = "{prompts_b64}"\n'
+            'PROMPTS = json.loads(zlib.decompress(base64.b64decode(PROMPTS_B64)).decode("utf-8"))\n'
+            'print(f"Loaded {len(PROMPTS)} embedded prompts (HI={sum(1 for x in PROMPTS if x[\'lang\']==\'hi\')}, MR={sum(1 for x in PROMPTS if x[\'lang\']==\'mr\')})")'
         ),
         code_cell(
             '# Cell 3: Load Kenpath svara-tts-v1 (Apache 2.0) + SNAC 24kHz decoder\n'
