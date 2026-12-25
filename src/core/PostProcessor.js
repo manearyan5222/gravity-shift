@@ -46,7 +46,7 @@ export class PostProcessor {
         this.brightMat = new THREE.ShaderMaterial({
             uniforms: {
                 tDiffuse: { value: null },
-                uThreshold: { value: 0.72 },
+                uThreshold: { value: 0.66 },
             },
             vertexShader: baseVertex,
             fragmentShader: /* glsl */ `
@@ -96,9 +96,9 @@ export class PostProcessor {
             uniforms: {
                 tScene: { value: null },
                 tBloom: { value: null },
-                uBloomStrength: { value: 0.56 },
-                uVignette: { value: 0.22 },
-                uExposure: { value: 1.14 },
+                uBloomStrength: { value: 0.62 },
+                uVignette: { value: 0.2 },
+                uExposure: { value: 1.16 },
             },
             vertexShader: baseVertex,
             fragmentShader: /* glsl */ `
@@ -178,9 +178,12 @@ export class PostProcessor {
 
     setQuality(quality) {
         this.quality = quality;
-        this.enabled = quality === 'HIGH';
+        this.enabled = quality === 'HIGH' || quality === 'MEDIUM';
         if (this.enabled && !this.sceneTarget) {
             this._allocateTargets();
+        }
+        if (this.compositeMat) {
+            this.compositeMat.uniforms.uBloomStrength.value = quality === 'HIGH' ? 0.62 : 0.44;
         }
     }
 
@@ -225,16 +228,18 @@ export class PostProcessor {
             this.renderer.setRenderTarget(this.blurTargetB);
             this.renderer.render(this._quadScene, this._quadCam);
 
-            // Second wider blur pass for creamy bloom
-            this.blurMat.uniforms.tDiffuse.value = this.blurTargetB.texture;
-            this.blurMat.uniforms.uDirection.value.set(2.4, 0);
-            this.renderer.setRenderTarget(this.blurTargetA);
-            this.renderer.render(this._quadScene, this._quadCam);
+            // Second wider blur pass for creamy bloom on HIGH only
+            if (this.quality === 'HIGH') {
+                this.blurMat.uniforms.tDiffuse.value = this.blurTargetB.texture;
+                this.blurMat.uniforms.uDirection.value.set(2.4, 0);
+                this.renderer.setRenderTarget(this.blurTargetA);
+                this.renderer.render(this._quadScene, this._quadCam);
 
-            this.blurMat.uniforms.tDiffuse.value = this.blurTargetA.texture;
-            this.blurMat.uniforms.uDirection.value.set(0, 2.4);
-            this.renderer.setRenderTarget(this.blurTargetB);
-            this.renderer.render(this._quadScene, this._quadCam);
+                this.blurMat.uniforms.tDiffuse.value = this.blurTargetA.texture;
+                this.blurMat.uniforms.uDirection.value.set(0, 2.4);
+                this.renderer.setRenderTarget(this.blurTargetB);
+                this.renderer.render(this._quadScene, this._quadCam);
+            }
 
             // Composite to screen
             this.compositeMat.uniforms.tScene.value = this.sceneTarget.texture;

@@ -501,6 +501,7 @@ export class UIManager {
     }
 
     renderLevelList(levels, progressMap, endlessBest = 0) {
+        this.totalCampaignLevels = levels.length;
         this.el.levelGrid.innerHTML = '';
         levels.forEach((lvl, idx) => {
             const record = progressMap[lvl.id];
@@ -526,7 +527,7 @@ export class UIManager {
                 <span class="level-badge" style="color:#fbbf24;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.14)">BEST • ${endlessBest} m</span>
             </div>
             <div class="level-title">Infinity Run</div>
-            <div class="level-desc">Endless procedural Amazon course with 1 life and escalating difficulty.</div>
+            <div class="level-desc">Endless procedural orbital course with 1 life and escalating difficulty.</div>
         `;
         infCard.addEventListener('click', () => this.handlers.onPlayInfinity());
         this.el.levelGrid.appendChild(infCard);
@@ -598,8 +599,9 @@ export class UIManager {
         }
         this.el.btnMenuLogout?.classList.toggle('hidden', !user);
         if (this.el.modeCampaignMeta) {
+            const total = this.totalCampaignLevels || 10;
             const clears = Object.keys(progressMap || {}).length;
-            this.el.modeCampaignMeta.textContent = `5 Sectors • ${clears}/5 Cleared`;
+            this.el.modeCampaignMeta.textContent = `${total} Sectors • ${clears}/${total} Cleared`;
         }
         if (this.el.modeInfinityMeta) {
             this.el.modeInfinityMeta.textContent = `Best: ${endlessBest || 0} m`;

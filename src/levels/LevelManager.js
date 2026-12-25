@@ -27,7 +27,7 @@ export class LevelManager {
         this.platformController = new PlatformController(scene, callbacks);
         this.zoneController = new ZoneController(scene);
         this.obstacleController = new ObstacleController(scene, callbacks);
-        this.coinController = new CoinController(scene);
+        this.coinController = new CoinController(scene, callbacks.materialLib || null);
         this.powerUpController = new PowerUpController(scene);
         this.botController = new BotController(scene, callbacks);
         this.endlessGenerator = new EndlessGenerator(scene, callbacks);
@@ -70,6 +70,11 @@ export class LevelManager {
             max: new THREE.Vector3(...config.bounds.max),
         };
 
+        if (config.accentColor != null) {
+            this.platformController.setAccentColor(config.accentColor);
+        } else {
+            this.platformController.setAccentColor(0x7dd3fc);
+        }
         this.platformController.load(config.platforms || []);
         this.zoneController.load(config.zones || []);
         this.obstacleController.load(config.obstacles || []);
@@ -87,7 +92,7 @@ export class LevelManager {
         this.routeIndex = 0;
 
         // Spawn Hunter (hazard) & Helper (safety) bots ONLY on difficult levels, rarely and well-spaced
-        if (Array.isArray(config.bots) && config.bots.length > 0) {
+        if (Array.isArray(config.bots)) {
             this.botController.load(config.bots);
         } else {
             const autoBots = [];

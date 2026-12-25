@@ -57,54 +57,80 @@ export class SpecialZone {
     _buildVisuals() {
         const color = this.style.color;
 
-        // Translucent energy field box
+        // Ultra-subtle additive mist volume (replaces boxy translucent cube)
         const geo = new THREE.BoxGeometry(this.size.x, this.size.y, this.size.z);
         this.boxMat = new THREE.MeshBasicMaterial({
             color,
             transparent: true,
-            opacity: 0.14,
+            opacity: 0.065,
             depthWrite: false,
+            blending: THREE.AdditiveBlending,
             side: THREE.DoubleSide,
         });
         this.boxMesh = new THREE.Mesh(geo, this.boxMat);
         this.group.add(this.boxMesh);
 
-        // Glowing wireframe border
-        const edgeGeo = new THREE.EdgesGeometry(geo);
-        this.edgeMat = new THREE.LineBasicMaterial({
+        // Sleek glowing floor-rail ribbons (zero raw CAD wireframe cage!)
+        const railMat = new THREE.MeshBasicMaterial({
             color,
             transparent: true,
             opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
         });
-        this.edgeMesh = new THREE.LineSegments(edgeGeo, this.edgeMat);
-        this.group.add(this.edgeMesh);
+        const yFloor = -this.halfExtents.y + 0.06;
+        [-this.halfExtents.x, this.halfExtents.x].forEach((sx) => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, this.size.z), railMat);
+            rail.position.set(sx, yFloor, 0);
+            this.group.add(rail);
+        });
+        [-this.halfExtents.z, this.halfExtents.z].forEach((sz) => {
+            const endRail = new THREE.Mesh(new THREE.BoxGeometry(this.size.x, 0.08, 0.1), railMat);
+            endRail.position.set(0, yFloor, sz);
+            this.group.add(endRail);
+        });
 
-        // Floating animated particles inside the zone
-        const particleCount = 14;
+        // Subtle glowing deck energy carpet strip
+        const matPad = new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: 0.16,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+        });
+        const carpet = new THREE.Mesh(new THREE.PlaneGeometry(this.size.x * 0.92, this.size.z * 0.92), matPad);
+        carpet.rotation.x = -Math.PI * 0.5;
+        carpet.position.y = yFloor + 0.02;
+        this.group.add(carpet);
+
+        // Floating animated directional particles inside the zone
+        const particleCount = 12;
         const pGeo = this.type === ZONE_TYPES.FAST
-            ? new THREE.ConeGeometry(0.11, 0.34, 4)
-            : new THREE.OctahedronGeometry(0.12, 0);
+            ? new THREE.ConeGeometry(0.14, 0.44, 4)
+            : new THREE.TorusGeometry(0.16, 0.035, 6, 16);
         if (this.type === ZONE_TYPES.FAST) {
             pGeo.rotateX(-Math.PI * 0.5);
         }
         const pMat = new THREE.MeshBasicMaterial({
             color,
             transparent: true,
-            opacity: 0.85,
+            opacity: 0.88,
+            blending: THREE.AdditiveBlending,
         });
 
         for (let i = 0; i < particleCount; i++) {
             const mesh = new THREE.Mesh(pGeo, pMat);
-            const lx = (Math.random() - 0.5) * (this.size.x * 0.85);
-            const ly = (Math.random() - 0.5) * (this.size.y * 0.85);
-            const lz = (Math.random() - 0.5) * (this.size.z * 0.85);
+            const lx = (Math.random() - 0.5) * (this.size.x * 0.8);
+            const ly = (Math.random() - 0.5) * (this.size.y * 0.72);
+            const lz = (Math.random() - 0.5) * (this.size.z * 0.8);
             mesh.position.set(lx, ly, lz);
             this.group.add(mesh);
             this.particles.push({
                 mesh,
                 basePos: new THREE.Vector3(lx, ly, lz),
                 phase: Math.random() * Math.PI * 2,
-                speed: this.type === ZONE_TYPES.FAST ? (3.5 + Math.random() * 2.5) : (0.6 + Math.random() * 0.5),
+                speed: this.type === ZONE_TYPES.FAST ? (4.0 + Math.random() * 2.5) : (0.65 + Math.random() * 0.45),
             });
         }
     }
@@ -119,7 +145,7 @@ export class SpecialZone {
     }
 
     update(dt, elapsed) {
-        const pulse = 0.11 + 0.05 * Math.sin(elapsed * (this.type === ZONE_TYPES.FAST ? 5.5 : 2.2));
+        const pulse = 0.055 + 0.03 * Math.sin(elapsed * (this.type === ZONE_TYPES.FAST ? 5.5 : 2.2));
         this.boxMat.opacity = pulse;
 
         for (const p of this.particles) {

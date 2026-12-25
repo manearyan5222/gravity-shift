@@ -38,7 +38,7 @@ export class GameManager {
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.08;
+        this.renderer.toneMappingExposure = 1.15;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
         // Subsystems
@@ -47,7 +47,7 @@ export class GameManager {
         this.environment = new SpaceEnvironment(this.scene, this.materialLib);
         this.postProcessor = new PostProcessor(this.renderer, this.scene, this.camera);
         this.particles = new ParticleSystem(this.scene);
-        this.checkpointManager = new CheckpointManager(this.scene);
+        this.checkpointManager = new CheckpointManager(this.scene, this.materialLib);
         this.cameraController = new CameraController(this.camera);
         this.account = new AccountClient();
         this.remotePlayers = new RemotePlayerManager(this.scene);
@@ -1253,6 +1253,7 @@ export class GameManager {
         const trackSeed = room?.trackSeed ?? null;
         const isFin = room?.isFinite !== false;
         const course = this.levelManager.loadMultiplayerCourse(slot, trackMode, trackSeed);
+        this.environment.setBiome(trackMode === 'INFINITY' ? 'emerald_canopy' : (trackMode === 'BASIC' ? 'solar_dawn' : 'sovereign_gold'));
         this.particles.clear();
         this.remotePlayers.clear();
         this.environment.setPlayableBounds(isFin ? this.levelManager.bounds : null);
@@ -1530,6 +1531,7 @@ export class GameManager {
 
     _loadPreviewScene() {
         const lvl = this.levelManager.loadLevel(0);
+        this.environment.setBiome(lvl.biome || 'solar_dawn');
         this.environment.setPlayableBounds(null);
         this.checkpointManager.load(lvl.spawn, lvl.initialGravity, lvl.checkpoints, lvl.goal);
         this.player.spawn(
@@ -1698,6 +1700,7 @@ export class GameManager {
     startLevel(index) {
         this.remotePlayers.clear();
         const level = this.levelManager.loadLevel(index);
+        this.environment.setBiome(level.biome || 'solar_dawn');
         this.particles.clear();
         this.environment.setPlayableBounds(this.levelManager.bounds);
         this.checkpointManager.load(level.spawn, level.initialGravity, level.checkpoints, level.goal);
@@ -1731,6 +1734,7 @@ export class GameManager {
 
     startInfinity() {
         const level = this.levelManager.loadEndless();
+        this.environment.setBiome('emerald_canopy');
         this.particles.clear();
         this.environment.setPlayableBounds(null);
         this.checkpointManager.load(level.spawn, level.initialGravity, [], null);
@@ -1767,6 +1771,8 @@ export class GameManager {
     startPuzzle(index) {
         this.remotePlayers.clear();
         const arena = this.levelManager.loadPuzzleArena(index);
+        const pBiomes = ['crystal_mirage', 'amethyst_rift', 'vortex_spire', 'eclipse_crown'];
+        this.environment.setBiome(pBiomes[index % pBiomes.length]);
         this.particles.clear();
         this.environment.setPlayableBounds(this.levelManager.bounds);
         this.checkpointManager.load(arena.spawn, arena.initialGravity, arena.checkpoints, arena.goal);

@@ -94,8 +94,13 @@ export class Obstacle {
             beam.castShadow = true;
             this.group.add(beam);
 
-            this.sweeperEdgeMat = new THREE.LineBasicMaterial({ color: 0xf87171 });
-            this.group.add(new THREE.LineSegments(new THREE.EdgesGeometry(logGeo), this.sweeperEdgeMat));
+            // Glowing plasma edge bar instead of raw CAD wireframe
+            this.sweeperEdgeMat = new THREE.MeshBasicMaterial({ color: 0xf87171 });
+            const edgeBar = new THREE.Mesh(
+                new THREE.BoxGeometry(this.size.x * 1.03, Math.min(0.14, this.size.y * 0.25), this.size.z * 1.03),
+                this.sweeperEdgeMat
+            );
+            this.group.add(edgeBar);
 
             // Glowing beacon caps on both ends for clear silhouette motion readability
             const capGeo = new THREE.SphereGeometry(Math.min(this.size.x, this.size.y) * 0.42, 10, 8);
@@ -160,12 +165,12 @@ export class Obstacle {
             const blade = new THREE.Mesh(bladeGeo, bladeMat);
             blade.castShadow = true;
             this.group.add(blade);
-            this.group.add(
-                new THREE.LineSegments(
-                    new THREE.EdgesGeometry(bladeGeo),
-                    new THREE.LineBasicMaterial({ color: 0xfecaca })
-                )
+            // Hot core laser edge strip instead of raw CAD wireframe
+            const bladeCore = new THREE.Mesh(
+                new THREE.BoxGeometry(this.size.x * 1.02, this.size.y * 0.36, this.size.z * 1.02),
+                new THREE.MeshBasicMaterial({ color: 0xfecaca })
             );
+            this.group.add(bladeCore);
 
             // Visible danger sweep perimeter halo so exact blade reach is always legible
             const sweepRadius = Math.max(this.size.x, this.size.z) * 0.5;
@@ -276,12 +281,22 @@ export class Obstacle {
             crusherMesh.castShadow = true;
             crusherMesh.receiveShadow = true;
             this.group.add(crusherMesh);
-            this.group.add(
-                new THREE.LineSegments(
-                    new THREE.EdgesGeometry(stoneGeo),
-                    new THREE.LineBasicMaterial({ color: 0xfbbf24 })
-                )
+            // Heavy brass impact bumper bands (clean armored look instead of wireframe)
+            const bandMat = new THREE.MeshStandardMaterial({
+                color: 0xf59e0b,
+                emissive: 0xd97706,
+                emissiveIntensity: 0.45,
+                metalness: 0.85,
+                roughness: 0.25,
+            });
+            const b1 = new THREE.Mesh(
+                new THREE.BoxGeometry(this.size.x + 0.08, Math.min(0.22, this.size.y * 0.22), this.size.z + 0.08),
+                bandMat
             );
+            b1.position.y = this.size.y * 0.32;
+            const b2 = b1.clone();
+            b2.position.y = -this.size.y * 0.32;
+            this.group.add(b1, b2);
         } else if (this.type === OBSTACLE_TYPES.GRAVITY_WELL) {
             // Singularity core sphere
             this.wellCore = new THREE.Mesh(
@@ -308,16 +323,24 @@ export class Obstacle {
             this.wellRing2.rotation.y = Math.PI * 0.35;
             this.group.add(this.wellRing1, this.wellRing2);
 
-            // Visible translucent outer gravity pull boundary
+            // Smooth glowing translucent gravity pull shell (replaces noisy wireframe sphere)
             this.wellField = new THREE.Mesh(
-                new THREE.SphereGeometry(this.wellRadius, 18, 14),
+                new THREE.SphereGeometry(this.wellRadius, 24, 18),
                 new THREE.MeshBasicMaterial({
-                    color: 0x9333ea,
-                    wireframe: true,
+                    color: 0xa855f7,
                     transparent: true,
-                    opacity: 0.22,
+                    opacity: 0.1,
+                    side: THREE.DoubleSide,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending,
                 })
             );
+            const eqRing = new THREE.Mesh(
+                new THREE.TorusGeometry(this.wellRadius, 0.05, 6, 48),
+                new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.35 })
+            );
+            eqRing.rotation.x = Math.PI * 0.5;
+            this.wellField.add(eqRing);
             this.group.add(this.wellField);
         }
     }

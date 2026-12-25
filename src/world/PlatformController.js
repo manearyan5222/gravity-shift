@@ -12,18 +12,19 @@ export const PLATFORM_TYPES = {
 };
 
 const TYPE_STYLE = {
-    NORMAL: { body: 0x263449, edge: 0x38bdf8, emissive: 0x0c4a6e, metalness: 0.62, roughness: 0.38 },
-    MOVING: { body: 0x164e4d, edge: 0x2dd4bf, emissive: 0x0f766e, metalness: 0.65, roughness: 0.35 },
-    ROTATING: { body: 0x4b3617, edge: 0xfbbf24, emissive: 0x92400e, metalness: 0.72, roughness: 0.32 },
-    DISAPPEARING: { body: 0x331b5e, edge: 0xc084fc, emissive: 0x6b21a8, metalness: 0.45, roughness: 0.3 },
-    BOUNCING: { body: 0x165332, edge: 0x4ade80, emissive: 0x15803d, metalness: 0.55, roughness: 0.35 },
-    GRAVITY: { body: 0x1b2e66, edge: 0x60a5fa, emissive: 0x1d4ed8, metalness: 0.65, roughness: 0.34 },
-    BREAKABLE: { body: 0x52222a, edge: 0xfb7185, emissive: 0x9f1239, metalness: 0.35, roughness: 0.55 },
+    NORMAL: { body: 0x7b90ad, trim: 0x223047, edge: 0x7dd3fc, emissive: 0x0c4a6e, metalness: 0.42, roughness: 0.36 },
+    MOVING: { body: 0x2d8a87, trim: 0x13363d, edge: 0x5eead4, emissive: 0x0f766e, metalness: 0.52, roughness: 0.3 },
+    ROTATING: { body: 0xb08234, trim: 0x3b2a14, edge: 0xfde68a, emissive: 0x92400e, metalness: 0.68, roughness: 0.28 },
+    DISAPPEARING: { body: 0x7e4fd6, trim: 0x2c1654, edge: 0xe9d5ff, emissive: 0x7e22ce, metalness: 0.35, roughness: 0.18 },
+    BOUNCING: { body: 0x22995c, trim: 0x0f3b28, edge: 0x86efac, emissive: 0x15803d, metalness: 0.44, roughness: 0.3 },
+    GRAVITY: { body: 0x3c6bc7, trim: 0x172b5e, edge: 0x93c5fd, emissive: 0x1d4ed8, metalness: 0.56, roughness: 0.3 },
+    BREAKABLE: { body: 0xa14842, trim: 0x3b1819, edge: 0xfda4af, emissive: 0x9f1239, metalness: 0.32, roughness: 0.52 },
 };
 
 /**
- * Authored sci-fi 3D platform module with PBR hull plating, beveled trim rails,
- * distinctive silhouettes per type, and OBB collision state.
+ * Sculpted sci-fi architectural 3D platform module with layered ceramic-titanium plating,
+ * beveled chassis skirts, real 3D edge trim rails (no raw CAD wireframes), glowing corner
+ * lamps, type-specific silhouettes, and exact OBB collision state.
  */
 export class Platform {
     constructor(scene, config, callbacks = {}) {
@@ -80,6 +81,9 @@ export class Platform {
         // Gravity platform config
         this.gravityDir = config.gravityDir || 'UP';
         this.puzzleControlled = false;
+        this.accentOverride = callbacks.accentColor ?? null;
+        this.edgeMat = null;
+        this.glowMeshes = [];
 
         this.group = new THREE.Group();
         this._buildVisuals();
@@ -87,146 +91,231 @@ export class Platform {
         this.syncTransform();
     }
 
+    _addPerimeterRails(w, h, d, trimMat, glowMat) {
+        // Real sculpted 3D frame rails around top & bottom perimeter so edges read from all 6 gravity axes
+        const thick = Math.max(0.06, Math.min(0.16, Math.min(w, h, d) * 0.14));
+        const glowT = thick * 0.42;
+        const hx = w * 0.5;
+        const hy = h * 0.5;
+        const hz = d * 0.5;
+
+        // Determine thinnest axis (the "deck normal" face where players stand most often)
+        const flatX = w <= h && w <= d;
+        const flatZ = d <= h && d <= w;
+
+        const addBar = (sx, sy, sz, px, py, pz, mat) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+            m.position.set(px, py, pz);
+            this.group.add(m);
+            return m;
+        };
+
+        if (flatX) {
+            // Vertical X-facing wall slab
+            [-1, 1].forEach((side) => {
+                const ox = side * (hx + thick * 0.18);
+                addBar(thick, thick, d, ox, hy - thick * 0.4, 0, trimMat);
+                addBar(thick, thick, d, ox, -hy + thick * 0.4, 0, trimMat);
+                addBar(thick, h, thick, ox, 0, hz - thick * 0.4, trimMat);
+                addBar(thick, h, thick, ox, 0, -hz + thick * 0.4, trimMat);
+            });
+            // Glowing edge strip wrapping mid-rim
+            addBar(w * 0.55, glowT, d + 0.04, 0, hy - thick * 0.45, 0, glowMat);
+            addBar(w * 0.55, glowT, d + 0.04, 0, -hy + thick * 0.45, 0, glowMat);
+            addBar(w * 0.55, h + 0.04, glowT, 0, 0, hz - thick * 0.45, glowMat);
+            addBar(w * 0.55, h + 0.04, glowT, 0, 0, -hz + thick * 0.45, glowMat);
+        } else if (flatZ) {
+            // Vertical Z-facing wall slab
+            [-1, 1].forEach((side) => {
+                const oz = side * (hz + thick * 0.18);
+                addBar(w, thick, thick, 0, hy - thick * 0.4, oz, trimMat);
+                addBar(w, thick, thick, 0, -hy + thick * 0.4, oz, trimMat);
+                addBar(thick, h, thick, hx - thick * 0.4, 0, oz, trimMat);
+                addBar(thick, h, thick, -hx + thick * 0.4, 0, oz, trimMat);
+            });
+            addBar(w + 0.04, glowT, d * 0.55, 0, hy - thick * 0.45, 0, glowMat);
+            addBar(w + 0.04, glowT, d * 0.55, 0, -hy + thick * 0.45, 0, glowMat);
+            addBar(glowT, h + 0.04, d * 0.55, hx - thick * 0.45, 0, 0, glowMat);
+            addBar(glowT, h + 0.04, d * 0.55, -hx + thick * 0.45, 0, 0, glowMat);
+        } else {
+            // Horizontal floor/ceiling slab
+            addBar(w + thick * 0.25, thick, thick, 0, hy - thick * 0.3, hz - thick * 0.3, trimMat);
+            addBar(w + thick * 0.25, thick, thick, 0, hy - thick * 0.3, -hz + thick * 0.3, trimMat);
+            addBar(thick, thick, d + thick * 0.25, hx - thick * 0.3, hy - thick * 0.3, 0, trimMat);
+            addBar(thick, thick, d + thick * 0.25, -hx + thick * 0.3, hy - thick * 0.3, 0, trimMat);
+
+            // Recessed luminous edge belt around side fascia (crisp sci-fi look!)
+            addBar(w + 0.05, glowT, d + 0.05, 0, 0.02, 0, glowMat);
+
+            // Beveled stepped darker under-skirt for floating monolith weight
+            if (h >= 0.7 && w >= 2.0 && d >= 2.0) {
+                const skirt = new THREE.Mesh(
+                    new THREE.BoxGeometry(w * 0.88, h * 0.42, d * 0.88),
+                    trimMat
+                );
+                skirt.position.y = -hy - h * 0.16;
+                this.group.add(skirt);
+
+                // Subtle anti-grav levitation emitter core on underside
+                if (w >= 4.2 && d >= 4.2 && this.type !== PLATFORM_TYPES.DISAPPEARING) {
+                    const pad = new THREE.Mesh(
+                        new THREE.CylinderGeometry(Math.min(w, d) * 0.16, Math.min(w, d) * 0.2, 0.14, 16),
+                        trimMat
+                    );
+                    pad.position.y = -hy - h * 0.4;
+                    const core = new THREE.Mesh(
+                        new THREE.CircleGeometry(Math.min(w, d) * 0.13, 16),
+                        glowMat
+                    );
+                    core.rotation.x = Math.PI * 0.5;
+                    core.position.y = -hy - h * 0.48;
+                    this.group.add(pad, core);
+                }
+            }
+
+            // Corner pylon armor caps with crisp glowing anchor studs
+            if (w >= 2.6 && d >= 2.6 && h >= 0.8) {
+                const capGeo = new THREE.BoxGeometry(0.38, h + 0.12, 0.38);
+                const studGeo = new THREE.BoxGeometry(0.16, 0.08, 0.16);
+                const sx = hx - 0.14;
+                const sz = hz - 0.14;
+                [[-sx, -sz], [sx, -sz], [-sx, sz], [sx, sz]].forEach(([cx, cz]) => {
+                    const cap = new THREE.Mesh(capGeo, trimMat);
+                    cap.position.set(cx, 0, cz);
+                    cap.castShadow = true;
+                    const stud = new THREE.Mesh(studGeo, glowMat);
+                    stud.position.set(cx, hy + 0.08, cz);
+                    this.group.add(cap, stud);
+                });
+            }
+        }
+    }
+
     _buildVisuals() {
-        const style = this.isHazard
-            ? { body: 0x450a0a, edge: 0xef4444, emissive: 0x991b1b, metalness: 0.5, roughness: 0.45 }
+        const baseStyle = this.isHazard
+            ? { body: 0x5c141c, trim: 0x26090c, edge: 0xf87171, emissive: 0x991b1b, metalness: 0.48, roughness: 0.42 }
             : TYPE_STYLE[this.type] || TYPE_STYLE.NORMAL;
 
-        let edgeColor = style.edge;
-        let emissiveColor = style.emissive;
+        let edgeColor = baseStyle.edge;
+        let emissiveColor = baseStyle.emissive;
 
+        if (this.type === PLATFORM_TYPES.NORMAL && !this.isHazard && this.accentOverride != null) {
+            edgeColor = this.accentOverride;
+        }
         if (this.type === PLATFORM_TYPES.GRAVITY) {
             const gMeta = GRAVITY_DIRECTIONS[this.gravityDir] || GRAVITY_DIRECTIONS.UP;
             edgeColor = gMeta.color;
             emissiveColor = gMeta.color;
         }
 
-        // Core structural hull (slightly inset inside armor trim rails)
+        const isCrystal = this.type === PLATFORM_TYPES.DISAPPEARING;
         const geo = new THREE.BoxGeometry(this.size.x, this.size.y, this.size.z);
-        const repX = Math.max(1, Math.round(Math.max(this.size.x, this.size.z) / 3));
-        const repY = Math.max(1, Math.round(Math.min(this.size.x, this.size.z) / 3));
+        const repX = Math.max(1, Math.round(Math.max(this.size.x, this.size.z) / 3.5));
+        const repY = Math.max(1, Math.round(Math.min(this.size.x, this.size.z) / 3.5));
 
         if (this.materialLib) {
             this.bodyMat = this.materialLib.createHullMaterial({
-                color: style.body,
+                color: baseStyle.body,
                 emissive: emissiveColor,
-                emissiveIntensity: this.isHazard ? 0.35 : (this.type === PLATFORM_TYPES.GRAVITY ? 0.2 : 0.08),
-                metalness: style.metalness,
-                roughness: style.roughness,
+                emissiveIntensity: this.isHazard ? 0.34 : (isCrystal ? 0.42 : 0.11),
+                metalness: baseStyle.metalness,
+                roughness: baseStyle.roughness,
                 repeatX: repX,
                 repeatY: repY,
                 transparent: true,
-                opacity: 1,
+                opacity: isCrystal ? 0.86 : 1,
             });
             if (this.isHazard && this.materialLib.textures.hazardMap) {
                 this.bodyMat.map = this.materialLib.textures.hazardMap;
             }
         } else {
             this.bodyMat = new THREE.MeshStandardMaterial({
-                color: style.body,
+                color: baseStyle.body,
                 emissive: emissiveColor,
-                emissiveIntensity: 0.14,
-                metalness: style.metalness,
-                roughness: style.roughness,
+                emissiveIntensity: 0.16,
+                metalness: baseStyle.metalness,
+                roughness: baseStyle.roughness,
                 transparent: true,
-                opacity: 1,
+                opacity: isCrystal ? 0.86 : 1,
             });
         }
 
         this.bodyMesh = new THREE.Mesh(geo, this.bodyMat);
-        this.bodyMesh.castShadow = true;
+        this.bodyMesh.castShadow = !isCrystal;
         this.bodyMesh.receiveShadow = true;
         this.group.add(this.bodyMesh);
 
-        // Restrained glowing trim wireframe
-        const edgeGeo = new THREE.EdgesGeometry(geo);
-        this.edgeMat = new THREE.LineBasicMaterial({
+        // Shared trim armor & luminous edge material (replaces raw CAD wireframes!)
+        const trimMat = new THREE.MeshStandardMaterial({
+            color: baseStyle.trim,
+            metalness: 0.8,
+            roughness: 0.26,
+            envMapIntensity: 1.3,
+        });
+        this.edgeMat = new THREE.MeshBasicMaterial({
             color: edgeColor,
             transparent: true,
-            opacity: 0.9,
+            opacity: isCrystal ? 0.92 : 0.84,
         });
-        this.edgeMesh = new THREE.LineSegments(edgeGeo, this.edgeMat);
-        this.edgeMesh.scale.setScalar(1.004);
-        this.group.add(this.edgeMesh);
+        this._addPerimeterRails(this.size.x, this.size.y, this.size.z, trimMat, this.edgeMat);
 
-        // Beveled armor corner anchors on larger platforms
-        if (this.size.x >= 2.2 && this.size.z >= 2.2 && this.size.y >= 0.8) {
-            const trimMat = new THREE.MeshStandardMaterial({
-                color: 0x0f172a,
-                metalness: 0.78,
-                roughness: 0.28,
-            });
-            const cornerGeo = new THREE.BoxGeometry(0.32, this.size.y + 0.08, 0.32);
-            const sx = this.size.x * 0.5 - 0.14;
-            const sz = this.size.z * 0.5 - 0.14;
-            [
-                [-sx, -sz],
-                [sx, -sz],
-                [-sx, sz],
-                [sx, sz],
-            ].forEach(([cx, cz]) => {
-                const cap = new THREE.Mesh(cornerGeo, trimMat);
-                cap.position.set(cx, 0, cz);
-                cap.castShadow = true;
-                this.group.add(cap);
-            });
-
-            // Glowing mid-hull energy seam belt around deck perimeter
-            const seamMat = new THREE.MeshBasicMaterial({
-                color: edgeColor,
-                transparent: true,
-                opacity: 0.35,
-            });
-            const seamMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(this.size.x + 0.03, Math.min(0.14, this.size.y * 0.2), this.size.z + 0.03),
-                seamMat
-            );
-            this.group.add(seamMesh);
-        }
-
-        // Type-specific silhouettes & glowing accents
+        // Type-specific sculpted silhouettes & dynamic indicators
         if (this.type === PLATFORM_TYPES.MOVING) {
-            // Twin thruster pods beneath shuttle deck
-            const podGeo = new THREE.CylinderGeometry(0.28, 0.18, 0.36, 8);
-            const podMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.25 });
-            const glowMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf });
-            [-this.size.x * 0.25, this.size.x * 0.25].forEach((px) => {
-                const pod = new THREE.Mesh(podGeo, podMat);
-                pod.position.set(px, -this.size.y * 0.5 - 0.16, 0);
-                const nozzle = new THREE.Mesh(new THREE.CircleGeometry(0.16, 8), glowMat);
-                nozzle.rotation.x = Math.PI * 0.5;
-                nozzle.position.set(px, -this.size.y * 0.5 - 0.35, 0);
-                this.group.add(pod, nozzle);
+            const podGeo = new THREE.CylinderGeometry(0.32, 0.2, 0.38, 12);
+            const coneGeo = new THREE.ConeGeometry(0.22, 0.65, 10);
+            coneGeo.rotateX(Math.PI);
+            const flameMat = new THREE.MeshBasicMaterial({
+                color: 0x5eead4,
+                transparent: true,
+                opacity: 0.72,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+            });
+            const spread = Math.min(this.size.x, this.size.z) * 0.28;
+            [[-spread, -spread], [spread, -spread], [-spread, spread], [spread, spread]].forEach(([px, pz]) => {
+                if (this.size.x < 2 || this.size.z < 2) return;
+                const pod = new THREE.Mesh(podGeo, trimMat);
+                pod.position.set(px, -this.size.y * 0.5 - 0.16, pz);
+                const flame = new THREE.Mesh(coneGeo, flameMat);
+                flame.position.set(px, -this.size.y * 0.5 - 0.62, pz);
+                this.group.add(pod, flame);
+                this.glowMeshes.push(flame);
             });
         } else if (this.type === PLATFORM_TYPES.BOUNCING) {
-            const padGeo = new THREE.CylinderGeometry(
-                Math.min(this.size.x, this.size.z) * 0.34,
-                Math.min(this.size.x, this.size.z) * 0.4,
-                0.16,
-                16
-            );
+            const r = Math.min(this.size.x, this.size.z) * 0.35;
+            const padGeo = new THREE.CylinderGeometry(r, r * 1.15, 0.18, 24);
             const padMat = new THREE.MeshStandardMaterial({
                 color: 0x22c55e,
                 emissive: 0x4ade80,
-                emissiveIntensity: 0.75,
-                metalness: 0.3,
-                roughness: 0.25,
+                emissiveIntensity: 0.85,
+                metalness: 0.35,
+                roughness: 0.2,
             });
             this.padMesh = new THREE.Mesh(padGeo, padMat);
             this.padMesh.position.y = this.size.y * 0.5 + 0.1;
             this.group.add(this.padMesh);
 
             const coil = new THREE.Mesh(
-                new THREE.TorusGeometry(Math.min(this.size.x, this.size.z) * 0.28, 0.06, 6, 20),
-                new THREE.MeshBasicMaterial({ color: 0x86efac })
+                new THREE.TorusGeometry(r * 0.85, 0.065, 8, 28),
+                new THREE.MeshBasicMaterial({ color: 0xbbf7d0 })
             );
             coil.rotation.x = Math.PI * 0.5;
-            coil.position.y = this.size.y * 0.5 + 0.22;
+            coil.position.y = this.size.y * 0.5 + 0.28;
+            this.bounceRing = coil;
             this.group.add(coil);
+
+            const halo = new THREE.Mesh(
+                new THREE.TorusGeometry(r * 1.12, 0.04, 6, 28),
+                new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.55 })
+            );
+            halo.rotation.x = Math.PI * 0.5;
+            halo.position.y = this.size.y * 0.5 + 0.52;
+            this.bounceHalo = halo;
+            this.group.add(halo);
         } else if (this.type === PLATFORM_TYPES.GRAVITY) {
             const gMeta = GRAVITY_DIRECTIONS[this.gravityDir] || GRAVITY_DIRECTIONS.UP;
             const ring = new THREE.Mesh(
-                new THREE.TorusGeometry(Math.min(this.size.x, this.size.z) * 0.32, 0.07, 8, 24),
+                new THREE.TorusGeometry(Math.min(this.size.x, this.size.z) * 0.32, 0.075, 10, 28),
                 new THREE.MeshBasicMaterial({ color: gMeta.color })
             );
             ring.rotation.x = Math.PI * 0.5;
@@ -234,52 +323,56 @@ export class Platform {
             this.group.add(ring);
 
             const arrowGroup = new THREE.Group();
-            const coneGeo = new THREE.ConeGeometry(0.32, 0.65, 8);
-            const shaftGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.55, 8);
-            const arrowMat = new THREE.MeshBasicMaterial({ color: gMeta.color });
-            const cone = new THREE.Mesh(coneGeo, arrowMat);
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.65, 10), new THREE.MeshBasicMaterial({ color: gMeta.color }));
             cone.position.y = 0.45;
-            const shaft = new THREE.Mesh(shaftGeo, arrowMat);
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.55, 10), new THREE.MeshBasicMaterial({ color: gMeta.color }));
             shaft.position.y = -0.05;
             arrowGroup.add(cone, shaft);
-
-            const q = new THREE.Quaternion().setFromUnitVectors(
-                new THREE.Vector3(0, 1, 0),
-                gMeta.vector.clone().normalize()
-            );
-            arrowGroup.quaternion.copy(q);
-            arrowGroup.position.y = this.size.y * 0.5 + 0.72;
+            arrowGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), gMeta.vector.clone().normalize());
+            arrowGroup.position.y = this.size.y * 0.5 + 0.75;
             this.gravityArrow = arrowGroup;
             this.group.add(arrowGroup);
         } else if (this.type === PLATFORM_TYPES.BREAKABLE) {
-            const crackGeo = new THREE.OctahedronGeometry(Math.min(this.size.x, this.size.z) * 0.25, 0);
-            const crackMat = new THREE.MeshBasicMaterial({
-                color: 0xfb7185,
-                wireframe: true,
-                transparent: true,
-                opacity: 0.78,
-            });
-            this.crackMesh = new THREE.Mesh(crackGeo, crackMat);
-            this.group.add(this.crackMesh);
+            // Glowing magma fracture strips across top surface
+            const magmaMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.85 });
+            const seam1 = new THREE.Mesh(new THREE.BoxGeometry(this.size.x * 0.78, 0.05, 0.08), magmaMat);
+            seam1.position.y = this.size.y * 0.5 + 0.02;
+            seam1.rotation.y = 0.42;
+            const seam2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, this.size.z * 0.68), magmaMat);
+            seam2.position.y = this.size.y * 0.5 + 0.02;
+            seam2.rotation.y = -0.35;
+            this.group.add(seam1, seam2);
+            this.glowMeshes.push(seam1, seam2);
         } else if (this.type === PLATFORM_TYPES.ROTATING) {
-            const ringGeo = new THREE.TorusGeometry(0.55, 0.08, 8, 20);
-            const ringMat = new THREE.MeshStandardMaterial({
+            const brassMat = new THREE.MeshStandardMaterial({
                 color: 0xf59e0b,
                 emissive: 0xd97706,
-                emissiveIntensity: 0.55,
-                metalness: 0.7,
-                roughness: 0.25,
+                emissiveIntensity: 0.5,
+                metalness: 0.82,
+                roughness: 0.22,
             });
-            this.axleRing = new THREE.Mesh(ringGeo, ringMat);
-            this.axleRing.position.y = this.size.y * 0.5 + 0.08;
+            this.axleRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.09, 10, 28), brassMat);
+            this.axleRing.position.y = this.size.y * 0.5 + 0.06;
             this.axleRing.rotation.x = Math.PI * 0.5;
             this.group.add(this.axleRing);
-        } else if (this.type === PLATFORM_TYPES.DISAPPEARING) {
-            const lattice = new THREE.Mesh(
-                new THREE.BoxGeometry(this.size.x * 0.78, this.size.y * 0.5, this.size.z * 0.78),
-                new THREE.MeshBasicMaterial({ color: 0xc084fc, wireframe: true, transparent: true, opacity: 0.45 })
+
+            const hubCore = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.36, 0.14, 16),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
             );
-            this.group.add(lattice);
+            hubCore.position.y = this.size.y * 0.5 + 0.06;
+            this.group.add(hubCore);
+        } else if (this.type === PLATFORM_TYPES.DISAPPEARING) {
+            // Smooth glowing crystalline prism core inside translucent glass deck
+            const coreGeo = new THREE.BoxGeometry(this.size.x * 0.62, this.size.y * 0.36, this.size.z * 0.62);
+            const coreMat = new THREE.MeshBasicMaterial({
+                color: 0xe9d5ff,
+                transparent: true,
+                opacity: 0.42,
+                blending: THREE.AdditiveBlending,
+            });
+            this.coreCrystal = new THREE.Mesh(coreGeo, coreMat);
+            this.group.add(this.coreCrystal);
         }
     }
 
@@ -340,8 +433,9 @@ export class Platform {
         this.stateTimer = 0;
         this.bounceAnim = 0;
 
-        this.bodyMat.opacity = 1;
-        this.edgeMat.opacity = 0.9;
+        this.bodyMat.opacity = this.type === PLATFORM_TYPES.DISAPPEARING ? 0.86 : 1;
+        if (this.edgeMat) this.edgeMat.opacity = this.type === PLATFORM_TYPES.DISAPPEARING ? 0.92 : 0.84;
+        this.bodyMat.emissiveIntensity = this.type === PLATFORM_TYPES.DISAPPEARING ? 0.42 : 0.11;
         this.group.visible = true;
         this.syncTransform();
     }
@@ -356,13 +450,16 @@ export class Platform {
             const segCount = this.waypoints.length - 1;
             const totalCycle = segCount * 2;
             let pingPong = (this.moveTimer % totalCycle + totalCycle) % totalCycle;
-            if (pingPong > segCount) {
-                pingPong = totalCycle - pingPong;
-            }
+            if (pingPong > segCount) pingPong = totalCycle - pingPong;
             const segIdx = Math.min(segCount - 1, Math.floor(pingPong));
             const localT = pingPong - segIdx;
             const smoothT = localT * localT * (3 - 2 * localT);
             this.position.lerpVectors(this.waypoints[segIdx], this.waypoints[segIdx + 1], smoothT);
+            // Subtle thruster flicker
+            for (let i = 0; i < this.glowMeshes.length; i++) {
+                const s = 0.82 + 0.25 * Math.sin(elapsed * 18 + i * 1.4);
+                this.glowMeshes[i].scale.y = s;
+            }
         }
 
         if (this.type === PLATFORM_TYPES.ROTATING) {
@@ -376,14 +473,14 @@ export class Platform {
             const progress = Math.min(1, this.stateTimer / this.triggerDuration);
             if (this.type === PLATFORM_TYPES.DISAPPEARING) {
                 const blink = 0.35 + 0.65 * Math.abs(Math.sin(elapsed * 22));
-                this.bodyMat.opacity = (1 - progress * 0.65) * blink;
-                this.edgeMat.opacity = blink;
+                this.bodyMat.opacity = (0.86 - progress * 0.62) * blink;
+                if (this.edgeMat) this.edgeMat.opacity = blink;
             } else if (this.type === PLATFORM_TYPES.BREAKABLE) {
                 const shake = 0.14 * progress;
                 this.position.x = this.prevPosition.x + (Math.random() - 0.5) * shake;
                 this.position.y = this.prevPosition.y + (Math.random() - 0.5) * shake;
                 this.position.z = this.prevPosition.z + (Math.random() - 0.5) * shake;
-                this.bodyMat.emissiveIntensity = 0.25 + progress * 0.9;
+                this.bodyMat.emissiveIntensity = 0.3 + progress * 1.05;
             }
 
             if (this.stateTimer >= this.triggerDuration) {
@@ -400,11 +497,18 @@ export class Platform {
                 this.state = 'ACTIVE';
                 this.stateTimer = 0;
                 this.position.copy(this.basePosition);
-                this.bodyMat.opacity = 1;
-                this.edgeMat.opacity = 0.9;
-                this.bodyMat.emissiveIntensity = 0.08;
+                this.bodyMat.opacity = this.type === PLATFORM_TYPES.DISAPPEARING ? 0.86 : 1;
+                if (this.edgeMat) this.edgeMat.opacity = this.type === PLATFORM_TYPES.DISAPPEARING ? 0.92 : 0.84;
+                this.bodyMat.emissiveIntensity = this.type === PLATFORM_TYPES.DISAPPEARING ? 0.42 : 0.11;
                 this.group.visible = true;
             }
+        }
+
+        if (this.bounceRing && this.bounceHalo) {
+            const wave = (elapsed * 1.4) % 1;
+            this.bounceHalo.position.y = this.size.y * 0.5 + 0.25 + wave * 0.72;
+            this.bounceHalo.material.opacity = (1 - wave) * 0.65;
+            this.bounceHalo.scale.setScalar(0.9 + wave * 0.28);
         }
 
         if (this.bounceAnim > 0) {
@@ -420,7 +524,6 @@ export class Platform {
 
         this.deltaPosition.copy(this.position).sub(this.prevPosition);
         this.deltaQuaternion.copy(this.prevQuaternion).invert().premultiply(this.quaternion);
-
         this.syncTransform();
     }
 
@@ -446,31 +549,31 @@ export class PlatformController {
         this.scene = scene;
         this.callbacks = callbacks;
         this.platforms = [];
+        this.accentColor = 0x7dd3fc;
+    }
+
+    setAccentColor(hexColor) {
+        this.accentColor = hexColor;
     }
 
     load(platformConfigs = []) {
         this.clear();
+        const cb = { ...this.callbacks, accentColor: this.accentColor };
         for (const cfg of platformConfigs) {
-            this.platforms.push(new Platform(this.scene, cfg, this.callbacks));
+            this.platforms.push(new Platform(this.scene, cfg, cb));
         }
     }
 
     resetAll() {
-        for (const p of this.platforms) {
-            p.reset();
-        }
+        for (const p of this.platforms) p.reset();
     }
 
     update(dt, elapsed) {
-        for (const p of this.platforms) {
-            p.update(dt, elapsed);
-        }
+        for (const p of this.platforms) p.update(dt, elapsed);
     }
 
     clear() {
-        for (const p of this.platforms) {
-            p.dispose();
-        }
+        for (const p of this.platforms) p.dispose();
         this.platforms.length = 0;
     }
 }
