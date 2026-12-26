@@ -56,6 +56,11 @@ export class UIManager {
             hudPrompt: document.getElementById('hud-interact-prompt'),
             hudBanner: document.getElementById('hud-status-banner'),
             hudVoiceCaption: document.getElementById('hud-voice-caption'),
+            hudTutorialCard: document.getElementById('hud-tutorial-card'),
+            tutorialStepTitle: document.getElementById('tutorial-step-title'),
+            tutorialStepText: document.getElementById('tutorial-step-text'),
+            tutorialDots: document.getElementById('tutorial-dots'),
+            btnTutorialNext: document.getElementById('btn-tutorial-next'),
             deathFlash: document.getElementById('death-flash'),
             pointerPrompt: document.getElementById('pointer-lock-hint'),
 
@@ -165,6 +170,9 @@ export class UIManager {
 
     _bindEvents() {
         document.getElementById('btn-play').addEventListener('click', () => this.handlers.onOpenModes());
+        document.getElementById('btn-tutorial')?.addEventListener('click', () => this.handlers.onStartTutorial?.());
+        document.getElementById('btn-tutorial-skip')?.addEventListener('click', () => this.handlers.onTutorialSkip?.());
+        document.getElementById('btn-tutorial-next')?.addEventListener('click', () => this.handlers.onTutorialNext?.());
         document.getElementById('btn-quiz')?.addEventListener('click', () => this.handlers.onOpenQuiz());
         document.getElementById('btn-quiz-back')?.addEventListener('click', () => this.showScreen('mainMenu'));
         document.getElementById('btn-phone-controller')?.addEventListener('click', () => this.handlers.onOpenPhoneController('mainMenu'));
@@ -435,8 +443,8 @@ export class UIManager {
         mouseEnabled = true,
         touchMode = 'AUTO',
         orientationMode = 'AUTO',
-        quality = 'HIGH',
-        voiceVol = 0.8,
+        quality = 'AUTO',
+        voiceVol = 0.0,
         musicMuted = false,
         sfxMuted = false,
         voiceMuted = false,
@@ -564,7 +572,9 @@ export class UIManager {
     }
 
     setLevelInfo(level) {
-        if (level.isEndless) {
+        if (level.isTutorial) {
+            this.el.hudLevel.textContent = 'TUTORIAL — TRAINING BAY';
+        } else if (level.isEndless) {
             this.el.hudLevel.textContent = 'LEVEL ∞ — INFINITY RUN (1 LIFE)';
         } else if (level.isPuzzle) {
             this.el.hudLevel.textContent = `PUZZLE ${level.num} — ${level.name.toUpperCase()}`;
@@ -573,12 +583,38 @@ export class UIManager {
         } else {
             this.el.hudLevel.textContent = `LEVEL ${level.id} — ${level.name.toUpperCase()}`;
         }
-        this.el.hudHint.textContent = level.hint || '';
+        this.el.hudHint.textContent = level.isTutorial ? '' : (level.hint || '');
+        this.el.hudHint.classList.toggle('hidden', Boolean(level.isTutorial) || !level.hint);
         this.el.hudCheckpointLabel.textContent = level.isEndless ? 'DISTANCE' : 'CHECKPOINT';
         this.el.hudDeathsLabel.textContent = level.isEndless ? 'LIFE' : 'DEATHS';
         this.el.hudShiftWidget?.classList.toggle('hidden', !level.isPuzzle);
         this.el.hudMpStandings?.classList.toggle('hidden', !level.isMultiplayer);
         this.el.hudMpCountdown?.classList.add('hidden');
+    }
+
+    updateTutorialCard(step, index = 0, total = 5) {
+        const card = this.el.hudTutorialCard;
+        if (!card) return;
+        if (!step) {
+            card.classList.add('hidden');
+            return;
+        }
+        card.classList.remove('hidden');
+        this.el.hudVoiceCaption?.classList.add('hidden');
+        this.voiceCaptionTimer = 0;
+        if (this.el.tutorialStepTitle) this.el.tutorialStepTitle.textContent = step.title;
+        if (this.el.tutorialStepText) this.el.tutorialStepText.textContent = step.text;
+        if (this.el.btnTutorialNext) {
+            this.el.btnTutorialNext.textContent = index >= total - 1 ? 'Start Playing →' : 'Next →';
+        }
+        if (this.el.tutorialDots) {
+            this.el.tutorialDots.innerHTML = '';
+            for (let i = 0; i < total; i++) {
+                const dot = document.createElement('span');
+                dot.className = 'tutorial-dot' + (i === index ? ' active' : (i < index ? ' done' : ''));
+                this.el.tutorialDots.appendChild(dot);
+            }
+        }
     }
 
     updatePuzzleHUD(status) {
@@ -967,11 +1003,11 @@ export class UIManager {
         }
         if (!mouseEnabled) {
             this.el.pointerPrompt.classList.remove('hidden');
-            this.el.pointerPrompt.innerHTML = 'Auto-Point Camera active (Mouse off) • <kbd>V</kbd> Toggle 1st/3rd View • <kbd>R</kbd> Restart • <kbd>ESC</kbd> Pause';
+            this.el.pointerPrompt.innerHTML = 'Auto-Camera • <kbd>WASD</kbd> Move • <kbd>SPACE</kbd> Jump • <kbd>1–6</kbd> Gravity • <kbd>V</kbd> View';
             return;
         }
         this.el.pointerPrompt.classList.toggle('hidden', isLocked);
-        this.el.pointerPrompt.innerHTML = 'Click viewport to lock mouse • Drag also rotates camera • <kbd>V</kbd> Toggle 1st/3rd View • <kbd>R</kbd> Restart • <kbd>ESC</kbd> Pause';
+        this.el.pointerPrompt.innerHTML = '<kbd>WASD</kbd> Move • <kbd>SPACE</kbd> Jump • <kbd>1–6</kbd> Gravity • Drag/Click Look • <kbd>V</kbd> View • <kbd>ESC</kbd> Pause';
     }
 
     showBanner(text, cssColor = '#38bdf8', duration = 1.6) {
@@ -990,6 +1026,10 @@ export class UIManager {
 
     showVoiceCaption(text, tone = 'SARCASTIC', duration = 2.8) {
         if (!this.el.hudVoiceCaption || !text) return;
+        if (this.el.hudTutorialCard && !this.el.hudTutorialCard.classList.contains('hidden')) {
+            this.el.hudVoiceCaption.classList.add('hidden');
+            return;
+        }
         const safeTone = String(tone || 'sarcastic').toLowerCase().replace(/[^a-z_]/g, '');
         this.el.hudVoiceCaption.className = `voice-caption tone-${safeTone}`;
         this.el.hudVoiceCaption.textContent = `🤖 "${text}"`;

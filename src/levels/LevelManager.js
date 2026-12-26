@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { LEVELS } from './LevelData.js';
 import { PUZZLE_ARENAS } from './PuzzleData.js';
 import { MULTIPLAYER_COURSE } from './MultiplayerCourse.js';
+import { TUTORIAL_LEVEL } from './TutorialLevel.js';
 import { PlatformController } from '../world/PlatformController.js';
 import { GravitySwitch } from '../world/GravitySwitch.js';
 import { PhysicsCube } from '../world/PhysicsCube.js';
@@ -39,6 +40,7 @@ export class LevelManager {
         this.isEndless = false;
         this.isPuzzle = false;
         this.isMultiplayer = false;
+        this.isTutorial = false;
         this.puzzleIndex = 0;
         this.puzzleStatus = null;
         this.switches = [];
@@ -154,12 +156,24 @@ export class LevelManager {
     loadLevel(index) {
         this.clear();
         this.isEndless = false;
+        this.isTutorial = false;
         const safeIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
         this.currentIndex = safeIndex;
         const level = LEVELS[safeIndex];
         this.currentLevel = level;
         this._loadStaticConfig(level);
         return level;
+    }
+
+    loadTutorial() {
+        this.clear();
+        this.isEndless = false;
+        this.isPuzzle = false;
+        this.isMultiplayer = false;
+        this.isTutorial = true;
+        this.currentLevel = TUTORIAL_LEVEL;
+        this._loadStaticConfig(TUTORIAL_LEVEL);
+        return TUTORIAL_LEVEL;
     }
 
     loadPuzzleArena(index) {
@@ -422,7 +436,12 @@ export class LevelManager {
         }
         const solids = this.obstacleController.getSolidObstacles();
         if (solids.length === 0) return this.platformController.platforms;
-        return [...this.platformController.platforms, ...solids];
+        if (!this._solidsBuf) this._solidsBuf = [];
+        this._solidsBuf.length = 0;
+        const plats = this.platformController.platforms;
+        for (let i = 0; i < plats.length; i++) this._solidsBuf.push(plats[i]);
+        for (let i = 0; i < solids.length; i++) this._solidsBuf.push(solids[i]);
+        return this._solidsBuf;
     }
 
     checkObstacleCollisions(player, dt = 1 / 120) {
@@ -483,6 +502,7 @@ export class LevelManager {
         this.isEndless = false;
         this.isPuzzle = false;
         this.isMultiplayer = false;
+        this.isTutorial = false;
         this.endlessDriftOut = null;
         this.endlessAirTime = 0;
         this.puzzleStatus = null;

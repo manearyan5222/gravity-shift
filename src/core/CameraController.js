@@ -2,8 +2,8 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { raycastOBB } from './Collision.js';
 
 /**
- * Smooth third-person camera aligned to the active 6-directional gravity basis.
- * Supports pointer-lock mouse look + drag fallback and OBB raycast anti-clipping.
+ * Smooth third-person / first-person camera aligned to the active 6-directional gravity basis.
+ * Zero per-frame heap allocations in update/getMovementBasis/applyCameraTransform.
  */
 export class CameraController {
     constructor(camera) {
@@ -12,7 +12,7 @@ export class CameraController {
         this.mode = 'THIRD_PERSON'; // 'THIRD_PERSON' | 'FIRST_PERSON'
         this.autoAlign = false;
         this.yaw = 0;
-        this.pitch = -0.28; // Slight downward look toward player & platform ahead
+        this.pitch = -0.28;
         this.distance = 8.4;
         this.minPitch = -1.15;
         this.maxPitch = 1.05;
@@ -21,14 +21,34 @@ export class CameraController {
         this.currentBasisQuat = new THREE.Quaternion();
         this.smoothedPivot = new THREE.Vector3();
         this.currentDist = this.distance;
-        this.focusRightFrac = 0.5; // 0.5 = centered; <0.5 frames subject cleanly to the left (e.g. Customize)
+        this.focusRightFrac = 0.5;
         this.initialized = false;
 
         this._qYaw = new THREE.Quaternion();
         this._qPitch = new THREE.Quaternion();
         this._camQuat = new THREE.Quaternion();
+        this._yawQuat = new THREE.Quaternion();
+        this._invQ = new THREE.Quaternion();
         this._axisY = new THREE.Vector3(0, 1, 0);
         this._axisX = new THREE.Vector3(1, 0, 0);
+
+        // Reusable scratch vectors & basis object (zero GC churn)
+        this._basisForward = new THREE.Vector3();
+        this._basisRight = new THREE.Vector3();
+        this._basisUp = new THREE.Vector3();
+        this._basisOut = { forward: this._basisForward, right: this._basisRight, up: this._basisUp };
+        this._toTarget = new THREE.Vector3();
+        this._tanTarget = new THREE.Vector3();
+        this._localTan = new THREE.Vector3();
+        this._up = new THREE.Vector3();
+        this._targetPivot = new THREE.Vector3();
+        this._lookForward = new THREE.Vector3();
+        this._camUp = new THREE.Vector3();
+        this._camRight = new THREE.Vector3();
+        this._rayDir = new THREE.Vector3();
+        this._camPos = new THREE.Vector3();
+        this._lookAt = new THREE.Vector3();
+        this._centerTmp = new THREE.Vector3();
     }
 
     setMode(mode) {
@@ -53,7 +73,7 @@ export class CameraController {
         this.pitch = this.mode === 'FIRST_PERSON' ? -0.1 : -0.28;
         this.currentDist = this.distance;
         this.currentBasisQuat.copy(player.gravity.targetQuat);
-        const up = player.gravity.getTargetUp();
+        const up = player.gravity.getTargetUp(this._up);
         const pivotOffset = this.mode === 'FIRST_PERSON' ? 1.78 : player.halfHeight + 0.48;
         this.smoothedPivot.copy(player.position).addScaledVector(up, pivotOffset);
         this.initialized = true;
@@ -66,10 +86,6 @@ export class CameraController {
         this.pitch = Math.max(this.minPitch, Math.min(this.maxPitch, this.pitch));
     }
 
-    /**
-     * Returns the current horizontal camera basis right axis in world space
-     * so 180-degree gravity flips pivot cleanly around the viewer's screen-right axis.
-     */
     getRightAxis(out = new THREE.Vector3()) {
         this._qYaw.setFromAxisAngle(this._axisY, this.yaw);
         return out
@@ -79,17 +95,13 @@ export class CameraController {
             .normalize();
     }
 
-    /**
-     * Returns the camera's forward & up directions for movement projection.
-     */
     getMovementBasis() {
         this._qYaw.setFromAxisAngle(this._axisY, this.yaw);
-        const yawQuat = this.currentBasisQuat.clone().multiply(this._qYaw);
-        return {
-            forward: new THREE.Vector3(0, 0, -1).applyQuaternion(yawQuat).normalize(),
-            right: new THREE.Vector3(1, 0, 0).applyQuaternion(yawQuat).normalize(),
-            up: new THREE.Vector3(0, 1, 0).applyQuaternion(yawQuat).normalize(),
-        };
+        this._yawQuat.copy(this.currentBasisQuat).multiply(this._qYaw);
+        this._basisForward.set(0, 0, -1).applyQuaternion(this._yawQuat).normalize();
+        this._basisRight.set(1, 0, 0).applyQuaternion(this._yawQuat).normalize();
+        this._basisUp.set(0, 1, 0).applyQuaternion(this._yawQuat).normalize();
+        return this._basisOut;
     }
 
     setAutoAlign(enabled) {
@@ -102,21 +114,20 @@ export class CameraController {
             return;
         }
 
-        // Smoothly track gravity basis quaternion without snapping
-        const basisAlpha = 1 - Math.exp(-7.5 * dt);
+        const basisAlpha = 1 - Math.exp(-8.0 * dt);
         this.currentBasisQuat.slerp(player.gravity.targetQuat, basisAlpha);
 
-        // When mouse look is turned off, automatically steer camera toward the next objective
         if (this.autoAlign && guideTarget) {
-            const up = player.gravity.getTargetUp();
-            const toTarget = guideTarget.clone().sub(player.getTargetCenter());
-            const vertOffset = toTarget.dot(up);
-            const tanTarget = toTarget.clone().addScaledVector(up, -vertOffset);
-            const horizDist = tanTarget.length();
+            const up = player.gravity.getTargetUp(this._up);
+            player.getTargetCenter(this._centerTmp);
+            this._toTarget.copy(guideTarget).sub(this._centerTmp);
+            const vertOffset = this._toTarget.dot(up);
+            this._tanTarget.copy(this._toTarget).addScaledVector(up, -vertOffset);
+            const horizDist = this._tanTarget.length();
             if (horizDist > 0.25) {
-                const invQ = player.gravity.targetQuat.clone().invert();
-                const localTan = tanTarget.clone().divideScalar(horizDist).applyQuaternion(invQ);
-                const targetYaw = Math.atan2(-localTan.x, -localTan.z);
+                this._invQ.copy(player.gravity.targetQuat).invert();
+                this._localTan.copy(this._tanTarget).divideScalar(horizDist).applyQuaternion(this._invQ);
+                const targetYaw = Math.atan2(-this._localTan.x, -this._localTan.z);
                 let delta = targetYaw - this.yaw;
                 while (delta > Math.PI) delta -= Math.PI * 2;
                 while (delta < -Math.PI) delta += Math.PI * 2;
@@ -129,15 +140,13 @@ export class CameraController {
             }
         }
 
-        // Smoothly follow player (eye height in first-person, upper torso in third-person)
-        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.currentBasisQuat).normalize();
+        this._up.set(0, 1, 0).applyQuaternion(this.currentBasisQuat).normalize();
         if (this.mode === 'FIRST_PERSON') {
-            const eyePos = player.position.clone().addScaledVector(up, 1.78);
-            this.smoothedPivot.lerp(eyePos, 1 - Math.exp(-30 * dt));
+            this._targetPivot.copy(player.position).addScaledVector(this._up, 1.78);
+            this.smoothedPivot.lerp(this._targetPivot, 1 - Math.exp(-30 * dt));
         } else {
-            const targetPivot = player.getCenter().addScaledVector(up, 0.48);
-            const pivotAlpha = 1 - Math.exp(-16 * dt);
-            this.smoothedPivot.lerp(targetPivot, pivotAlpha);
+            player.getCenter(this._targetPivot).addScaledVector(this._up, 0.48);
+            this.smoothedPivot.lerp(this._targetPivot, 1 - Math.exp(-16 * dt));
         }
 
         this.applyCameraTransform(platforms, dt);
@@ -153,49 +162,44 @@ export class CameraController {
             .multiply(this._qPitch)
             .normalize();
 
-        const lookForward = new THREE.Vector3(0, 0, -1).applyQuaternion(this._camQuat).normalize();
-        const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this._camQuat).normalize();
+        this._lookForward.set(0, 0, -1).applyQuaternion(this._camQuat).normalize();
+        this._camUp.set(0, 1, 0).applyQuaternion(this._camQuat).normalize();
 
         if (this.mode === 'FIRST_PERSON') {
             this.camera.position.copy(this.smoothedPivot);
-            this.camera.up.copy(camUp);
-            this.camera.lookAt(this.smoothedPivot.clone().addScaledVector(lookForward, 10));
+            this.camera.up.copy(this._camUp);
+            this._lookAt.copy(this.smoothedPivot).addScaledVector(this._lookForward, 10);
+            this.camera.lookAt(this._lookAt);
             return;
         }
 
-        const rayDir = lookForward.clone().negate();
-        const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this._camQuat).normalize();
+        this._rayDir.copy(this._lookForward).negate();
+        this._camRight.set(1, 0, 0).applyQuaternion(this._camQuat).normalize();
 
-        // Check platform occlusion along camera boom
         let targetDist = this.distance;
-        for (const plat of platforms) {
+        for (let i = 0; i < platforms.length; i++) {
+            const plat = platforms[i];
             if (!plat.isSolid()) continue;
-            const hitDist = raycastOBB(this.smoothedPivot, rayDir, this.distance, plat.getOBB());
+            const hitDist = raycastOBB(this.smoothedPivot, this._rayDir, this.distance, plat.getOBB());
             if (hitDist !== null && hitDist < targetDist) {
                 targetDist = Math.max(1.85, hitDist - 0.35);
             }
         }
 
-        if (targetDist < this.currentDist) {
-            // Pull in quickly so camera never clips through walls
-            this.currentDist = THREE.MathUtils.lerp(this.currentDist, targetDist, 1 - Math.exp(-24 * dt));
-        } else {
-            // Ease back out smoothly
-            this.currentDist = THREE.MathUtils.lerp(this.currentDist, targetDist, 1 - Math.exp(-8 * dt));
-        }
+        const lerpRate = targetDist < this.currentDist ? 24 : 8;
+        this.currentDist = THREE.MathUtils.lerp(this.currentDist, targetDist, 1 - Math.exp(-lerpRate * dt));
 
-        // Slide both target & camera right along camRight when focusRightFrac < 0.5 (e.g. Customize showroom)
-        const targetPivot = this.smoothedPivot.clone();
+        this._targetPivot.copy(this.smoothedPivot);
         if (Math.abs(this.focusRightFrac - 0.5) > 0.001 && this.camera.isPerspectiveCamera) {
             const halfH = this.currentDist * Math.tan(THREE.MathUtils.degToRad((this.camera.fov || 60) * 0.5));
             const halfW = halfH * (this.camera.aspect || 1.778);
             const offsetRight = (0.5 - this.focusRightFrac) * 2 * halfW;
-            targetPivot.addScaledVector(camRight, offsetRight);
+            this._targetPivot.addScaledVector(this._camRight, offsetRight);
         }
 
-        const camPos = targetPivot.clone().addScaledVector(rayDir, this.currentDist);
-        this.camera.position.copy(camPos);
-        this.camera.up.copy(camUp);
-        this.camera.lookAt(targetPivot);
+        this._camPos.copy(this._targetPivot).addScaledVector(this._rayDir, this.currentDist);
+        this.camera.position.copy(this._camPos);
+        this.camera.up.copy(this._camUp);
+        this.camera.lookAt(this._targetPivot);
     }
 }

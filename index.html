@@ -242,7 +242,11 @@
                 </div>
 
                 <!-- Compact utility row below (Customize stays above Field Manual) -->
-                <div class="menu-utility-grid">
+                <div class="menu-utility-grid menu-utility-5">
+                    <button id="btn-tutorial" class="btn btn-tile btn-util" type="button">
+                        <svg class="util-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        <span class="util-copy"><strong>Tutorial</strong><small>Practice Bay</small></span>
+                    </button>
                     <button id="btn-quiz" class="btn btn-tile btn-util">
                         <svg class="util-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                         <span class="util-copy"><strong>Field Manual</strong><small>Hazards &amp; Skills</small></span>
@@ -738,9 +742,10 @@
                 <label class="setting-row">
                     <span>Graphics Quality</span>
                     <select id="setting-quality" class="setting-select">
-                        <option value="HIGH">High (Bloom, Shadows &amp; Nebulae)</option>
+                        <option value="AUTO">Auto (Adaptive FPS)</option>
+                        <option value="HIGH">High (Bloom &amp; Shadows)</option>
                         <option value="MEDIUM">Medium (Shadows &amp; PBR)</option>
-                        <option value="LOW">Low (Best Performance)</option>
+                        <option value="LOW">Low (Fastest FPS)</option>
                     </select>
                 </label>
                 <label class="setting-row">
@@ -762,8 +767,8 @@
                 <label class="setting-row">
                     <span>Character Voice</span>
                     <div class="slider-wrap">
-                        <input id="setting-voice" type="range" min="0" max="1" step="0.05" value="0.80" />
-                        <span id="setting-voice-val" class="setting-val">80%</span>
+                        <input id="setting-voice" type="range" min="0" max="1" step="0.05" value="0" />
+                        <span id="setting-voice-val" class="setting-val">0%</span>
                         <button id="btn-mute-voice" class="btn-mute" type="button">Mute</button>
                     </div>
                 </label>
@@ -887,23 +892,36 @@
         <div id="hud-status-banner" class="hud-banner hidden"></div>
         <div id="hud-voice-caption" class="voice-caption hidden" role="status" aria-live="polite"></div>
 
+        <!-- NON-BLOCKING BEGINNER TUTORIAL CARD -->
+        <div id="hud-tutorial-card" class="tutorial-card hidden" role="dialog" aria-live="polite" aria-label="Beginner Tutorial">
+            <div class="tutorial-card-head">
+                <span id="tutorial-step-title" class="tutorial-step-title">1 / 5 • Move</span>
+                <button id="btn-tutorial-skip" class="tutorial-skip-btn" type="button">Skip</button>
+            </div>
+            <p id="tutorial-step-text" class="tutorial-step-text"></p>
+            <div class="tutorial-card-foot">
+                <div id="tutorial-dots" class="tutorial-dots" aria-hidden="true"></div>
+                <button id="btn-tutorial-next" class="tutorial-next-btn" type="button">Next →</button>
+            </div>
+        </div>
+
         <!-- MOBILE TOUCH CONTROLS -->
         <div id="touch-controls" class="touch-controls hidden">
             <button id="touch-btn-view" class="touch-btn touch-btn-view-corner" title="Switch Camera View">VIEW</button>
-            <div id="touch-joystick" class="touch-joystick">
+            <div id="touch-joystick" class="touch-joystick" aria-label="Move Joystick">
                 <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
             </div>
             <div id="touch-grav-pad" class="touch-grav-pad" role="group" aria-label="Gravity Direction Pad">
-                <button type="button" class="touch-gbtn" data-gdir="UP" style="--gc:#38bdf8" title="Up">↑</button>
-                <button type="button" class="touch-gbtn" data-gdir="FORWARD" style="--gc:#4ade80" title="Forward">▲</button>
-                <button type="button" class="touch-gbtn" data-gdir="LEFT" style="--gc:#c084fc" title="Left">←</button>
-                <button type="button" class="touch-gbtn" data-gdir="DOWN" style="--gc:#facc15" title="Down">↓</button>
-                <button type="button" class="touch-gbtn" data-gdir="RIGHT" style="--gc:#f87171" title="Right">→</button>
-                <button type="button" class="touch-gbtn" data-gdir="BACKWARD" style="--gc:#f8fafc" title="Backward">▼</button>
+                <button type="button" class="touch-gbtn" data-gdir="UP" style="--gc:#38bdf8" title="Up / Flip 180°"><span>↑</span><small>FLIP</small></button>
+                <button type="button" class="touch-gbtn" data-gdir="FORWARD" style="--gc:#4ade80" title="Forward Wall"><span>▲</span><small>FWD</small></button>
+                <button type="button" class="touch-gbtn" data-gdir="LEFT" style="--gc:#c084fc" title="Left Wall"><span>←</span><small>LEFT</small></button>
+                <button type="button" class="touch-gbtn" data-gdir="DOWN" style="--gc:#facc15" title="Reset Down"><span>↓</span><small>DOWN</small></button>
+                <button type="button" class="touch-gbtn" data-gdir="RIGHT" style="--gc:#f87171" title="Right Wall"><span>→</span><small>RIGHT</small></button>
+                <button type="button" class="touch-gbtn" data-gdir="BACKWARD" style="--gc:#f8fafc" title="Back Wall"><span>▼</span><small>BACK</small></button>
             </div>
             <div class="touch-actions">
                 <div class="touch-action-row touch-action-main">
-                    <button id="touch-btn-jump" class="touch-btn touch-btn-jump">JUMP</button>
+                    <button id="touch-btn-jump" class="touch-btn touch-btn-jump" aria-label="Jump">JUMP</button>
                 </div>
             </div>
         </div>
@@ -911,14 +929,14 @@
         <div class="hud-bottom">
             <div id="hud-interact-prompt" class="interact-prompt hidden"></div>
             <div id="hud-gravity-selector" class="hud-gravity-selector" role="group" aria-label="Manual Gravity Shift Directions">
-                <button type="button" class="grav-dir-btn active" data-gdir="DOWN" style="--gc:#facc15" title="Down Gravity (1)">1 ↓ DOWN</button>
-                <button type="button" class="grav-dir-btn" data-gdir="UP" style="--gc:#38bdf8" title="Up Gravity (2)">2 ↑ UP</button>
-                <button type="button" class="grav-dir-btn" data-gdir="LEFT" style="--gc:#c084fc" title="Left Gravity (3)">3 ← LEFT</button>
-                <button type="button" class="grav-dir-btn" data-gdir="RIGHT" style="--gc:#f87171" title="Right Gravity (4)">4 → RIGHT</button>
-                <button type="button" class="grav-dir-btn" data-gdir="FORWARD" style="--gc:#4ade80" title="Forward Gravity (5)">5 ▲ FWD</button>
-                <button type="button" class="grav-dir-btn" data-gdir="BACKWARD" style="--gc:#f8fafc" title="Backward Gravity (6)">6 ▼ BACK</button>
+                <button type="button" class="grav-dir-btn active" data-gdir="DOWN" style="--gc:#facc15" title="Reset to Floor (1)">1 ↓ DOWN</button>
+                <button type="button" class="grav-dir-btn" data-gdir="UP" style="--gc:#38bdf8" title="Flip 180° Opposite (2)">2 ↑ FLIP</button>
+                <button type="button" class="grav-dir-btn" data-gdir="LEFT" style="--gc:#c084fc" title="Roll Left 90° (3)">3 ← LEFT</button>
+                <button type="button" class="grav-dir-btn" data-gdir="RIGHT" style="--gc:#f87171" title="Roll Right 90° (4)">4 → RIGHT</button>
+                <button type="button" class="grav-dir-btn" data-gdir="FORWARD" style="--gc:#4ade80" title="Pitch Forward 90° (5)">5 ▲ FWD</button>
+                <button type="button" class="grav-dir-btn" data-gdir="BACKWARD" style="--gc:#f8fafc" title="Pitch Backward 90° (6)">6 ▼ BACK</button>
             </div>
-            <div id="pointer-lock-hint" class="pointer-hint">Click viewport to lock mouse • Keys <kbd>1–6</kbd> or HUD Arrows: Manual Gravity Shift • <kbd>V</kbd> 1st/3rd View • <kbd>ESC</kbd> Pause</div>
+            <div id="pointer-lock-hint" class="pointer-hint"><kbd>WASD</kbd> Move • <kbd>SPACE</kbd> Jump • <kbd>1–6</kbd> Gravity • <kbd>V</kbd> View • <kbd>ESC</kbd> Pause</div>
             <div id="hud-hint" class="hud-hint"></div>
         </div>
     </div>

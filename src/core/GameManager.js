@@ -12,6 +12,7 @@ import { UIManager } from '../ui/UIManager.js';
 import { QuizManager } from '../ui/QuizManager.js';
 import { TouchControls } from '../ui/TouchControls.js';
 import { GRAVITY_DIRECTIONS, resolveRelativeGravity } from './GravityController.js';
+import { getTutorialSteps } from '../levels/TutorialLevel.js';
 import { AccountClient } from '../services/AccountClient.js';
 import { MultiplayerClient } from '../multiplayer/MultiplayerClient.js';
 import { PhoneControllerHost } from '../multiplayer/PhoneControllerHost.js';
@@ -156,17 +157,46 @@ export class GameManager {
             },
         }, this.account);
 
+        this._fxUp = new THREE.Vector3();
+        this._fxVel = new THREE.Vector3();
+        this._pCenterTmp = new THREE.Vector3();
+        this.tutorialActive = false;
+        this.tutorialStepIdx = 0;
+        this.tutorialSteps = [];
+        this.tutorialReturnLevel = null; // null | { type: 'level', index } | { type: 'menu' }
+        this.tutorialMoved = false;
+        this.tutorialJumped = false;
+        this.tutorialFlipped = false;
+        this.tutorialLooked = false;
+        this.tutorialHintShown = false;
+
+        // Adaptive performance monitor (active only when qualityMode === 'AUTO')
+        this.qualityMode = 'AUTO';
+        this.effectiveQuality = 'HIGH';
+        this._perfWarmup = 2.0;
+        this._perfAccum = 0;
+        this._perfFrames = 0;
+        this._perfSlowStreak = 0;
+        this._lastAvgFrameMs = 16.6;
+
         this.player = new PlayerController(this.scene, {
             onJump: (pos, up) => {
                 this.audio.playJump();
                 this.audio.dialogue.noteJump();
                 this.player.triggerJumpBoostVisual();
-                this.particles.emitBurst(pos, 0x38bdf8, 12, 3.8, 0.13, 0.38, up.clone().multiplyScalar(-5.5));
-                this.particles.emitBurst(pos, 0xe0f2fe, 6, 2.2, 0.09, 0.22, up.clone().multiplyScalar(-4.0));
+                this._fxVel.copy(up).multiplyScalar(-5.5);
+                this.particles.emitBurst(pos, 0x38bdf8, 10, 3.8, 0.13, 0.36, this._fxVel);
+                this._fxVel.copy(up).multiplyScalar(-4.0);
+                this.particles.emitBurst(pos, 0xe0f2fe, 5, 2.2, 0.09, 0.22, this._fxVel);
+                if (this.tutorialActive) {
+                    this.tutorialJumped = true;
+                    this._advanceTutorialIfAction('JUMP');
+                }
             },
             onLand: (pos, up, speed) => {
                 this.audio.playLand(speed);
-                this.particles.emitBurst(pos, 0xe2e8f0, 10, 2.8, 0.1, 0.3, up.clone().multiplyScalar(-3));
+                this._fxVel.copy(up).multiplyScalar(-3.0);
+                this.particles.emitBurst(pos, 0xe2e8f0, 8, 2.8, 0.1, 0.28, this._fxVel);
             },
         });
 
@@ -213,6 +243,18 @@ export class GameManager {
         });
 
         this.ui = new UIManager({
+            onStartTutorial: () => {
+                this.audio.unlock();
+                this.startTutorial({ type: 'menu' });
+            },
+            onTutorialSkip: () => {
+                this.audio.playMenuClick();
+                this._finishTutorial(true);
+            },
+            onTutorialNext: () => {
+                this.audio.playMenuClick();
+                this._nextTutorialStep();
+            },
             onOpenModes: () => {
                 this.audio.unlock();
                 this._refreshAccountSummaries();
@@ -470,6 +512,10 @@ export class GameManager {
             onLook: (dx, dy) => {
                 if (this.mouseControlsEnabled && this.state === 'PLAYING') {
                     this.cameraController.rotate(dx, dy);
+                    if (this.tutorialActive && (Math.abs(dx) + Math.abs(dy) > 12)) {
+                        this.tutorialLooked = true;
+                        this._advanceTutorialIfAction('CAMERA');
+                    }
                 }
             },
             onJumpStart: () => {
@@ -496,8 +542,7 @@ export class GameManager {
         this.mouseControlsEnabled = this._loadStringSetting('gs_mouse_look', 'ON') !== 'OFF';
         const savedTouchMode = this._loadStringSetting('gs_touch_mode', 'AUTO');
         const savedOrientation = this._loadStringSetting('gs_orientation', 'AUTO');
-        const defaultQuality = this.touchControls.isTouchDevice ? 'MEDIUM' : 'HIGH';
-        const savedQuality = this._loadStringSetting('gs_quality', defaultQuality);
+        const savedQuality = this._loadStringSetting('gs_quality', 'AUTO');
         const savedCustom = this._loadJsonSetting('gs_player_custom', {
             name: 'Aryan',
             characterId: 'SPRINTER',
@@ -569,6 +614,10 @@ export class GameManager {
             onLook: (dx, dy) => {
                 if (this.state === 'PLAYING') {
                     this.cameraController.rotate(dx, dy);
+                    if (this.tutorialActive && (Math.abs(dx) + Math.abs(dy) > 12)) {
+                        this.tutorialLooked = true;
+                        this._advanceTutorialIfAction('CAMERA');
+                    }
                 }
             },
             onJumpStart: () => {
@@ -1358,20 +1407,164 @@ export class GameManager {
         }
     }
 
-    setQualityMode(quality) {
-        const q = quality === 'LOW' || quality === 'MEDIUM' ? quality : 'HIGH';
-        const dpr = q === 'LOW' ? 1.0 : (q === 'MEDIUM' ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2.0));
+    _applyEffectiveQuality(q) {
+        const clean = q === 'LOW' || q === 'MEDIUM' ? q : 'HIGH';
+        this.effectiveQuality = clean;
+        const rawDpr = window.devicePixelRatio || 1;
+        // Cap DPR per tier to stop excessive fillrate on high-DPI phones & laptops
+        const dpr = clean === 'LOW'
+            ? 1.0
+            : (clean === 'MEDIUM' ? Math.min(rawDpr, 1.25) : Math.min(rawDpr, 1.5));
         this.renderer.setPixelRatio(dpr);
-        this.renderer.shadowMap.enabled = q !== 'LOW';
-        this.postProcessor.setQuality(q);
+        this.renderer.shadowMap.enabled = clean !== 'LOW';
+        this.postProcessor.setQuality(clean);
         this.postProcessor.resize(window.innerWidth, window.innerHeight);
-        this.environment.setQuality(q);
-        this.particles.setQuality(q);
-        this.ui.setQuality(q);
+        this.environment.setQuality(clean);
+        this.particles.setQuality(clean);
+    }
+
+    setQualityMode(quality) {
+        const mode = quality === 'LOW' || quality === 'MEDIUM' || quality === 'HIGH' ? quality : 'AUTO';
+        this.qualityMode = mode;
+        this._perfWarmup = 2.0;
+        this._perfAccum = 0;
+        this._perfFrames = 0;
+        this._perfSlowStreak = 0;
+        if (mode === 'AUTO') {
+            const isLowMem = (navigator.deviceMemory && navigator.deviceMemory <= 4)
+                || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && this.touchControls?.isTouchDevice);
+            const startTier = isLowMem ? 'LOW' : (this.touchControls?.isTouchDevice ? 'MEDIUM' : 'HIGH');
+            this._applyEffectiveQuality(startTier);
+        } else {
+            this._applyEffectiveQuality(mode);
+        }
+        this.ui.setQuality(mode);
         try {
-            localStorage.setItem('gs_quality', q);
+            localStorage.setItem('gs_quality', mode);
         } catch {
             // Ignore
+        }
+    }
+
+    _updateAdaptiveQuality(rawDt) {
+        if (this.qualityMode !== 'AUTO' || this.state !== 'PLAYING') return;
+        if (this._perfWarmup > 0) {
+            this._perfWarmup -= rawDt;
+            return;
+        }
+        if (rawDt <= 0 || rawDt > 0.25) return; // ignore tab-switch spikes
+        this._perfAccum += rawDt;
+        this._perfFrames += 1;
+        if (this._perfAccum >= 1.25) {
+            const avgMs = (this._perfAccum / this._perfFrames) * 1000;
+            this._lastAvgFrameMs = avgMs;
+            this._perfAccum = 0;
+            this._perfFrames = 0;
+            if (avgMs > 30.0 && this.effectiveQuality !== 'LOW') {
+                this._perfSlowStreak += 1;
+                if (this._perfSlowStreak >= 2) {
+                    const nextTier = this.effectiveQuality === 'HIGH' ? 'MEDIUM' : 'LOW';
+                    this._applyEffectiveQuality(nextTier);
+                    this._perfSlowStreak = 0;
+                    this._perfWarmup = 2.5;
+                    this.ui.showBanner(`Auto-Performance → ${nextTier} for smoother FPS`, '#38bdf8', 1.8);
+                }
+            } else {
+                this._perfSlowStreak = 0;
+            }
+        }
+    }
+
+    startTutorial(returnTarget = { type: 'level', index: 0 }) {
+        this.remotePlayers.clear();
+        const level = this.levelManager.loadTutorial();
+        this.environment.setBiome(level.biome || 'solar_dawn');
+        this.particles.clear();
+        this.environment.setPlayableBounds(this.levelManager.bounds);
+        this.checkpointManager.load(level.spawn, level.initialGravity, level.checkpoints, level.goal);
+        this.player.spawn(
+            new THREE.Vector3(...level.spawn),
+            level.initialGravity,
+            this.levelManager.getNextRouteTarget()
+        );
+        this.cameraController.reset(this.player, true);
+
+        this.levelElapsed = 0;
+        this.deaths = 0;
+        this.deathTimer = 0;
+        this.lastZoneType = null;
+        this.tutorialActive = true;
+        this.tutorialReturnLevel = returnTarget;
+        this.tutorialSteps = getTutorialSteps(this.touchControls.isActive());
+        this.tutorialStepIdx = 0;
+        this.tutorialMoved = false;
+        this.tutorialJumped = false;
+        this.tutorialFlipped = false;
+        this.tutorialLooked = false;
+        this._clearInputs();
+
+        this.state = 'PLAYING';
+        this.audio.setIntensity('ACTIVE');
+        this.ui.setLevelInfo(level);
+        this.ui.showScreen('hud');
+        this.touchControls.updateVisibility(true);
+        this.ui.setPointerLockHint(
+            document.pointerLockElement === this.canvas,
+            true,
+            this.mouseControlsEnabled,
+            this.touchControls.isActive()
+        );
+        this.ui.updateTutorialCard(this.tutorialSteps[0], 0, this.tutorialSteps.length);
+        this.ui.showBanner('TRAINING BAY — PRACTICE OR SKIP ANYTIME', '#38bdf8', 1.8);
+    }
+
+    _advanceTutorialIfAction(action) {
+        if (!this.tutorialActive) return;
+        const step = this.tutorialSteps[this.tutorialStepIdx];
+        if (step && step.action === action && this.tutorialStepIdx < this.tutorialSteps.length - 1) {
+            this.tutorialStepIdx += 1;
+            this.ui.updateTutorialCard(
+                this.tutorialSteps[this.tutorialStepIdx],
+                this.tutorialStepIdx,
+                this.tutorialSteps.length
+            );
+            this.audio.playCheckpoint();
+        }
+    }
+
+    _nextTutorialStep() {
+        if (!this.tutorialActive) return;
+        if (this.tutorialStepIdx < this.tutorialSteps.length - 1) {
+            this.tutorialStepIdx += 1;
+            this.ui.updateTutorialCard(
+                this.tutorialSteps[this.tutorialStepIdx],
+                this.tutorialStepIdx,
+                this.tutorialSteps.length
+            );
+        } else {
+            this._finishTutorial(false);
+        }
+    }
+
+    _finishTutorial(skipped = false) {
+        try {
+            localStorage.setItem('gs_tutorial_done', '1');
+        } catch {
+            // Ignore
+        }
+        const target = this.tutorialReturnLevel || { type: 'menu' };
+        this.tutorialActive = false;
+        this.tutorialReturnLevel = null;
+        this.ui.updateTutorialCard(null);
+        if (target.type === 'level') {
+            this.startLevel(target.index ?? 0, true);
+        } else {
+            this.state = 'MENU';
+            this.audio.setIntensity('MENU');
+            this.exitPointerLock();
+            this.touchControls.updateVisibility(false);
+            this.ui.showScreen('mainMenu');
+            if (!skipped) this.ui.showBanner('TRAINING COMPLETE! READY TO PLAY!', '#4ade80', 1.8);
         }
     }
 
@@ -1406,6 +1599,10 @@ export class GameManager {
     toggleCameraViewMode() {
         const next = this.cameraController.mode === 'THIRD_PERSON' ? 'FIRST_PERSON' : 'THIRD_PERSON';
         this.setCameraViewMode(next, true);
+        if (this.tutorialActive) {
+            this.tutorialLooked = true;
+            this._advanceTutorialIfAction('CAMERA');
+        }
     }
 
     setMouseControlsEnabled(enabled) {
@@ -1544,6 +1741,7 @@ export class GameManager {
             localStorage.removeItem('gs_progress');
             localStorage.removeItem('gs_puzzle_progress');
             localStorage.removeItem('gs_endless_best');
+            localStorage.removeItem('gs_tutorial_done');
         } catch {
             // Ignore
         }
@@ -1667,12 +1865,20 @@ export class GameManager {
             if (!this.mouseControlsEnabled || this.state !== 'PLAYING') return;
             if (document.pointerLockElement === this.canvas) {
                 this.cameraController.rotate(e.movementX, e.movementY);
+                if (this.tutorialActive && (Math.abs(e.movementX) + Math.abs(e.movementY) > 12)) {
+                    this.tutorialLooked = true;
+                    this._advanceTutorialIfAction('CAMERA');
+                }
             } else if (this.isDraggingLook) {
                 const dx = e.clientX - this.lastMouse.x;
                 const dy = e.clientY - this.lastMouse.y;
                 this.lastMouse.x = e.clientX;
                 this.lastMouse.y = e.clientY;
                 this.cameraController.rotate(dx, dy);
+                if (this.tutorialActive && (Math.abs(dx) + Math.abs(dy) > 12)) {
+                    this.tutorialLooked = true;
+                    this._advanceTutorialIfAction('CAMERA');
+                }
             }
         });
 
@@ -1719,7 +1925,20 @@ export class GameManager {
         }
     }
 
-    startLevel(index) {
+    startLevel(index, bypassTutorial = false) {
+        if (!bypassTutorial && index === 0) {
+            try {
+                if (!localStorage.getItem('gs_tutorial_done')) {
+                    this.startTutorial({ type: 'level', index: 0 });
+                    return;
+                }
+            } catch {
+                // Continue into level if storage blocked
+            }
+        }
+        this.tutorialActive = false;
+        this.tutorialReturnLevel = null;
+        this.ui.updateTutorialCard(null);
         this.remotePlayers.clear();
         const level = this.levelManager.loadLevel(index);
         this.environment.setBiome(level.biome || 'solar_dawn');
@@ -1742,7 +1961,6 @@ export class GameManager {
 
         this.state = 'PLAYING';
         this.audio.setIntensity('ACTIVE');
-        this.audio.setIntensity('ACTIVE');
         this.ui.setLevelInfo(level);
         this.ui.showScreen('hud');
         this.touchControls.updateVisibility(true);
@@ -1756,6 +1974,9 @@ export class GameManager {
     }
 
     startInfinity() {
+        this.tutorialActive = false;
+        this.tutorialReturnLevel = null;
+        this.ui.updateTutorialCard(null);
         const level = this.levelManager.loadEndless();
         this.environment.setBiome('emerald_canopy');
         this.audio.dialogue.onLevelStart();
@@ -1779,7 +2000,6 @@ export class GameManager {
 
         this.state = 'PLAYING';
         this.audio.setIntensity('ACTIVE');
-        this.audio.setIntensity('ACTIVE');
         this.ui.setLevelInfo(level);
         this.ui.showScreen('hud');
         this.touchControls.updateVisibility(true);
@@ -1793,6 +2013,9 @@ export class GameManager {
     }
 
     startPuzzle(index) {
+        this.tutorialActive = false;
+        this.tutorialReturnLevel = null;
+        this.ui.updateTutorialCard(null);
         this.remotePlayers.clear();
         const arena = this.levelManager.loadPuzzleArena(index);
         const pBiomes = ['crystal_mirage', 'amethyst_rift', 'vortex_spire', 'eclipse_crown'];
@@ -1816,7 +2039,6 @@ export class GameManager {
 
         this.state = 'PLAYING';
         this.audio.setIntensity('ACTIVE');
-        this.audio.setIntensity('ACTIVE');
         this.ui.setLevelInfo(arena);
         this.ui.showScreen('hud');
         this.touchControls.updateVisibility(true);
@@ -1830,7 +2052,9 @@ export class GameManager {
     }
 
     restartLevel() {
-        if (this.levelManager.isEndless) {
+        if (this.levelManager.isTutorial) {
+            this.startTutorial(this.tutorialReturnLevel || { type: 'menu' });
+        } else if (this.levelManager.isEndless) {
             this.startInfinity();
         } else if (this.levelManager.isPuzzle) {
             this.startPuzzle(this.levelManager.puzzleIndex);
@@ -1868,6 +2092,9 @@ export class GameManager {
     }
 
     returnToMainMenu() {
+        this.tutorialActive = false;
+        this.tutorialReturnLevel = null;
+        this.ui.updateTutorialCard(null);
         this.offlineGhostRace = null;
         this.cameraController.focusRightFrac = 0.5;
         if (this.multiplayer.room) {
@@ -1916,9 +2143,18 @@ export class GameManager {
             this.audio.playGravitySwitch(directionId);
             this.audio.dialogue.noteGravityShift(directionId);
             const origin = effectPos || this.player.getCenter();
-            this.particles.emitBurst(origin, meta.color, 24, 7.5, 0.16, 0.55);
-            this.particles.emitRing(origin, meta.up, meta.color, 4.0, 0.48);
-            this.ui.showBanner(`GRAVITY → ${meta.label} (${meta.blockName})`, meta.cssColor, 1.35);
+            this.particles.emitBurst(origin, meta.color, 20, 7.2, 0.16, 0.52);
+            this.particles.emitRing(origin, meta.up, meta.color, 3.8, 0.44);
+            if (this.tutorialActive) {
+                this.tutorialFlipped = true;
+                this._advanceTutorialIfAction('GRAVITY');
+            }
+            if (!this.tutorialActive && this.levelManager.currentIndex === 0 && !this.tutorialHintShown && directionId !== 'DOWN') {
+                this.tutorialHintShown = true;
+                this.ui.showBanner(`GRAVITY → ${meta.label}  •  Press 1 ↓ anytime to reset!`, meta.cssColor, 2.2);
+            } else {
+                this.ui.showBanner(`GRAVITY → ${meta.label} (${meta.blockName})`, meta.cssColor, 1.35);
+            }
         }
         return changed;
     }
@@ -2039,6 +2275,11 @@ export class GameManager {
 
     _completeLevel() {
         if (this.state !== 'PLAYING') return;
+        if (this.levelManager.isTutorial) {
+            this.audio.playLevelComplete();
+            this._finishTutorial(false);
+            return;
+        }
         this.state = 'COMPLETE';
         this._clearInputs();
         this.exitPointerLock();
@@ -2095,6 +2336,21 @@ export class GameManager {
 
         this.ui.updateTimers(dt);
         this.particles.update(dt);
+        this._updateAdaptiveQuality(rawDt);
+
+        if (window) {
+            window.__gsPerf = {
+                qualityMode: this.qualityMode,
+                effectiveQuality: this.effectiveQuality,
+                avgFrameMs: Math.round(this._lastAvgFrameMs * 10) / 10,
+                fps: this._lastAvgFrameMs > 0 ? Math.round(1000 / this._lastAvgFrameMs) : 60,
+                activeParticles: this.particles.getActiveCount(),
+                drawCalls: this.renderer.info.render.calls,
+                triangles: this.renderer.info.render.triangles,
+                dpr: this.renderer.getPixelRatio(),
+                tutorialActive: this.tutorialActive,
+            };
+        }
 
         if (this.state === 'MENU' || this.state === 'CUSTOMIZE' || this.state === 'MP_LOBBY') {
             this.levelManager.update(dt, this.totalElapsed, 'DOWN');
@@ -2102,7 +2358,8 @@ export class GameManager {
             if (this.state === 'CUSTOMIZE') {
                 const isLandscape = window.innerWidth > window.innerHeight;
                 this.cameraController.focusRightFrac = isLandscape ? (window.innerWidth <= 960 ? 0.23 : 0.27) : 0.5;
-                this.cameraController.smoothedPivot.copy(this.player.position).add(new THREE.Vector3(0, 1.0, 0));
+                this.cameraController.smoothedPivot.copy(this.player.position);
+                this.cameraController.smoothedPivot.y += 1.0;
                 this.cameraController.yaw += dt * 0.55;
             } else {
                 this.cameraController.focusRightFrac = 0.5;
@@ -2151,7 +2408,7 @@ export class GameManager {
             this.accumulator += dt;
 
             while (this.accumulator >= this.fixedDt) {
-                const pCenterPre = this.player.getCenter();
+                const pCenterPre = this.player.getCenter(this._pCenterTmp);
                 this.levelManager.update(
                     this.fixedDt,
                     this.totalElapsed,
@@ -2185,6 +2442,10 @@ export class GameManager {
 
                 if (combinedInput.forward || combinedInput.backward || combinedInput.left || combinedInput.right || Math.abs(combinedInput.analogX) > 0.15 || Math.abs(combinedInput.analogY) > 0.15) {
                     this.audio.dialogue.notePlayerAction();
+                    if (this.tutorialActive && !this.tutorialMoved) {
+                        this.tutorialMoved = true;
+                        this._advanceTutorialIfAction('MOVE');
+                    }
                 }
 
                 this.player.stepPhysics(
@@ -2226,12 +2487,12 @@ export class GameManager {
 
             if (this.state === 'PLAYING') {
                 // Visual-only jetpack ember trail while jump boost animation plays
-                if (this.player.jumpBoostAnim > 0.15 && Math.random() < 0.55) {
+                if (this.player.jumpBoostAnim > 0.15 && Math.random() < 0.4) {
                     const noz = this.player.getJetpackWorldPos();
-                    const downVel = this.player.gravity.getTargetUp().clone().multiplyScalar(-3.2);
-                    this.particles.emitBurst(noz, 0x38bdf8, 2, 1.4, 0.08, 0.22, downVel);
+                    this._fxVel.copy(this.player.gravity.getTargetUp(this._fxUp)).multiplyScalar(-3.2);
+                    this.particles.emitBurst(noz, 0x38bdf8, 2, 1.4, 0.08, 0.22, this._fxVel);
                 }
-                const pCenter = this.player.getCenter();
+                const pCenter = this.player.getCenter(this._pCenterTmp);
                 const attractRadius = this.player.magnetTimer > 0 ? 11.5 : 0;
                 if (!this.levelManager.isEndless) {
                     this.levelManager.coinController.update(dt, this.totalElapsed, pCenter, (coin) => {
@@ -2253,7 +2514,7 @@ export class GameManager {
                         );
                     }, attractRadius);
 
-                    const portalUnlocked = this.levelManager.isPuzzle || this.levelManager.isMultiplayer
+                    const portalUnlocked = this.levelManager.isTutorial || this.levelManager.isPuzzle || this.levelManager.isMultiplayer
                         ? true
                         : this.levelManager.coinController.areAllCollected();
                     this.checkpointManager.update(

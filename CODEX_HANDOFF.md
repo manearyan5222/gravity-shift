@@ -29,6 +29,8 @@ This document summarizes everything built, changed, verified, and pending so Cod
 | `48d87f9` | v2 dual-language unfiltered `edge-tts` banks (333 Hinglish + 215 Marnglish) & dual persistent shuffle-bags (**packages currently on disk were built at this commit**) |
 | `0cbfde4` | **v3 approved fourth-wall overhaul:** replaced banks with **220 Hindi (`HI-001`–`HI-220`)** + **220 Marathi (`MR-001`–`MR-220`)** across 20 triggers & 12 emotions, renamed Settings selector to **`Hindi` / `Marathi`**, added zero-404 `manifest.json` guard in `VoiceManager.js`, added `scripts/svara_prompts.json` + Colab notebook + `install_svara_voices.py` |
 | `96f58fa` | Embedded all 440 Devanagari prompts inside `notebooks/generate_svara_voices.ipynb` (80.4 KB self-contained) and added `scripts/finish_svara_upgrade.ps1` |
+| `7bb5081` | Moved dev keystore password in `android/build_apk.ps1` to `$env:GS_KEYSTORE_PASS` and flipped repo public |
+| *(latest)* | **Player-feedback upgrade + 440 native Indian voice clips:** zero-alloc collision/particle pool/camera/player physics, `AUTO` adaptive quality, refined jump feel (coyote `0.15s`, buffer `0.16s`, variable cut, apex hang, wall/ceiling jumps, contact shadow), playable `Training Bay` tutorial (`src/levels/TutorialLevel.js`), touch feedback & 2-line Gravity Pad, Character Voice default `0%` (`gs_voice_default_zero_v1`), installed `220 HI + 220 MR` native Indian male neural clips (`hi-IN-MadhurNeural` / `mr-IN-ManoharNeural`, `11.93 MB`) into `assets/voice/svara/`, and strictly rejected non-Indian `speechSynthesis` fallback voices. Rebuilt `gravity-shift-web-itchio.zip` (`15.18 MB`). |
 
 ---
 

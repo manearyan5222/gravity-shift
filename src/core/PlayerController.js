@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { GravityController } from './GravityController.js';
-import { intersectCapsuleOBB } from './Collision.js';
+import { intersectCapsuleOBB, raycastOBB } from './Collision.js';
 
 export const VISOR_FINISHES = {
     CYAN_CHROME: { label: 'Cyan Chrome', color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.75, metalness: 0.9, roughness: 0.08 },
@@ -69,13 +69,36 @@ export class PlayerController {
         this.position = new THREE.Vector3(0, 2, 0);
         this.velocity = new THREE.Vector3();
 
-        // Movement tuning
+        // Movement tuning (refined for crisp stops, turnaround, and predictable jump arcs)
         this.walkSpeed = 7.4;
         this.sprintSpeed = 11.0;
-        this.groundAccel = 56.0;
-        this.groundFriction = 14.0;
-        this.airAccel = 24.0;
+        this.groundAccel = 60.0;
+        this.groundFriction = 18.0;
+        this.airAccel = 28.0;
         this.jumpSpeed = 11.6;
+
+        // Reusable scratch math (zero per-tick heap allocations)
+        this._up = new THREE.Vector3();
+        this._gAcc = new THREE.Vector3();
+        this._camFwd = new THREE.Vector3();
+        this._camRight = new THREE.Vector3();
+        this._wish = new THREE.Vector3();
+        this._vUp = new THREE.Vector3();
+        this._vTan = new THREE.Vector3();
+        this._targetTan = new THREE.Vector3();
+        this._diff = new THREE.Vector3();
+        this._foot = new THREE.Vector3();
+        this._head = new THREE.Vector3();
+        this._offset = new THREE.Vector3();
+        this._centerTmp = new THREE.Vector3();
+        this._toTarget = new THREE.Vector3();
+        this._localDir = new THREE.Vector3();
+        this._nudgeVec = new THREE.Vector3();
+        this._jetpackTmp = new THREE.Vector3();
+        this._blobRayDir = new THREE.Vector3();
+        this._blobHitPos = new THREE.Vector3();
+        this._zAxis = new THREE.Vector3(0, 0, 1);
+        this._invQ = new THREE.Quaternion();
 
         // Grounding & jump feel
         this.isGrounded = false;
@@ -84,6 +107,8 @@ export class PlayerController {
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
         this.jumpHeld = false;
+        this.coyoteDuration = 0.15;
+        this.jumpBufferDuration = 0.16;
 
         // Visual orientation & animation
         this.localYaw = 0; // Facing angle around gravity.upDir
@@ -112,6 +137,18 @@ export class PlayerController {
         this.group.add(this.visualRoot);
         this._buildCharacterMesh();
         this.scene.add(this.group);
+
+        // Lightweight contact drop-shadow disc (helps judge landings on walls/ceilings & LOW quality)
+        this._blobShadowMat = new THREE.MeshBasicMaterial({
+            color: 0x020617,
+            transparent: true,
+            opacity: 0.42,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+        });
+        this._blobShadow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 16), this._blobShadowMat);
+        this._blobShadow.visible = false;
+        this.scene.add(this._blobShadow);
     }
 
     _buildCharacterMesh() {
@@ -421,14 +458,15 @@ export class PlayerController {
 
     faceTarget(targetPos, dt = null, turnRate = 10) {
         if (!targetPos) return;
-        const up = this.gravity.getTargetUp();
-        const toTarget = targetPos.clone().sub(this.getTargetCenter());
+        const up = this.gravity.getTargetUp(this._up);
+        this.getTargetCenter(this._centerTmp);
+        const toTarget = this._toTarget.copy(targetPos).sub(this._centerTmp);
         toTarget.addScaledVector(up, -toTarget.dot(up));
         if (toTarget.lengthSq() < 0.04) return;
         toTarget.normalize();
 
-        const invQ = this.gravity.targetQuat.clone().invert();
-        const localDir = toTarget.applyQuaternion(invQ);
+        this._invQ.copy(this.gravity.targetQuat).invert();
+        const localDir = this._localDir.copy(toTarget).applyQuaternion(this._invQ);
         const targetLocalYaw = Math.atan2(-localDir.x, -localDir.z);
 
         if (dt === null) {
@@ -506,26 +544,26 @@ export class PlayerController {
     }
 
     queueJump() {
-        this.jumpBufferTimer = 0.15;
+        this.jumpBufferTimer = this.jumpBufferDuration;
         this.jumpHeld = true;
     }
 
     releaseJump() {
         this.jumpHeld = false;
-        const up = this.gravity.getTargetUp();
+        const up = this.gravity.getTargetUp(this._up);
         const vUp = this.velocity.dot(up);
-        if (vUp > 7.5) {
-            // Gentle variable jump height trim on very early release
-            this.velocity.addScaledVector(up, -(vUp - 7.5) * 0.35);
+        if (vUp > 5.0) {
+            // Smooth variable jump height trim for crisp short hops vs full-arc jumps
+            this.velocity.addScaledVector(up, -(vUp - 5.0) * 0.46);
         }
     }
 
     getCenter(out = new THREE.Vector3()) {
-        return out.copy(this.position).addScaledVector(this.gravity.getCurrentUp(), this.halfHeight);
+        return out.copy(this.position).addScaledVector(this.gravity.getCurrentUp(this._up), this.halfHeight);
     }
 
     getTargetCenter(out = new THREE.Vector3()) {
-        return out.copy(this.position).addScaledVector(this.gravity.getTargetUp(), this.halfHeight);
+        return out.copy(this.position).addScaledVector(this.gravity.getTargetUp(this._up), this.halfHeight);
     }
 
     stepPhysics(dt, input, cameraBasis, platforms, physicsCubes, guideTarget = null, activeZone = null) {
@@ -537,23 +575,20 @@ export class PlayerController {
             const gp = this.groundPlatform;
             this.position.add(gp.deltaPosition);
             if (Math.abs(gp.deltaQuaternion.w) < 0.999999) {
-                const offset = this.position.clone().sub(gp.position);
-                offset.applyQuaternion(gp.deltaQuaternion);
-                this.position.copy(gp.position).add(offset);
+                this._offset.copy(this.position).sub(gp.position);
+                this._offset.applyQuaternion(gp.deltaQuaternion);
+                this.position.copy(gp.position).add(this._offset);
             }
         }
 
-        const up = this.gravity.getTargetUp();
-        const gAcc = this.gravity.getGravityAcceleration();
+        const up = this.gravity.getTargetUp(this._up);
+        const gAcc = this.gravity.getGravityAcceleration(this._gAcc);
 
         // 2. Compute movement wish direction on current gravity tangent plane
-        // Project the rendered camera's own forward/right axes so Left/Right (A/D)
-        // always match the screen — even when looking back (yaw=PI) or mid-gravity-flip.
-        const camForward = cameraBasis.forward.clone();
+        const camForward = this._camFwd.copy(cameraBasis.forward);
         const fwdDotUp = camForward.dot(up);
         camForward.addScaledVector(up, -fwdDotUp);
         if (camForward.lengthSq() < 1e-4) {
-            // Camera looking directly into/away from new floor: use screen-up aligned with flip direction
             if (cameraBasis.up) {
                 camForward.copy(cameraBasis.up);
                 camForward.addScaledVector(up, -camForward.dot(up));
@@ -565,9 +600,12 @@ export class PlayerController {
         }
         camForward.normalize();
 
-        const camRight = cameraBasis.right
-            ? cameraBasis.right.clone().addScaledVector(up, -cameraBasis.right.dot(up))
-            : new THREE.Vector3();
+        const camRight = this._camRight;
+        if (cameraBasis.right) {
+            camRight.copy(cameraBasis.right).addScaledVector(up, -cameraBasis.right.dot(up));
+        } else {
+            camRight.set(0, 0, 0);
+        }
         if (camRight.lengthSq() < 1e-4) {
             camRight.crossVectors(camForward, up);
         }
@@ -577,14 +615,15 @@ export class PlayerController {
         const keyZ = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
         const moveX = Math.max(-1, Math.min(1, keyX + (input.analogX || 0)));
         const moveZ = Math.max(-1, Math.min(1, keyZ + (input.analogY || 0)));
-        const wishDir = new THREE.Vector3()
+        const wishDir = this._wish
+            .set(0, 0, 0)
             .addScaledVector(camRight, moveX)
             .addScaledVector(camForward, moveZ);
 
         const inputMag = Math.min(1, wishDir.length());
         const hasMoveInput = inputMag > 0.05;
         if (hasMoveInput) {
-            wishDir.normalize();
+            wishDir.divideScalar(wishDir.length());
         }
 
         if (this.aeroTimer > 0) this.aeroTimer = Math.max(0, this.aeroTimer - dt);
@@ -602,39 +641,49 @@ export class PlayerController {
 
         // Split velocity into vertical (along gravity) and tangential (along floor plane)
         const vUpScalar = this.velocity.dot(up);
-        const vUp = up.clone().multiplyScalar(vUpScalar);
-        const vTan = this.velocity.clone().sub(vUp);
+        const vUp = this._vUp.copy(up).multiplyScalar(vUpScalar);
+        const vTan = this._vTan.copy(this.velocity).sub(vUp);
 
         if (hasMoveInput) {
-            const accel = (this.isGrounded ? this.groundAccel : this.airAccel * arch.airMult * aeroAirMult) * accelMult;
-            const targetTan = wishDir.clone().multiplyScalar(maxSpeed);
-            const diff = targetTan.sub(vTan);
+            // Sharp direction-reversal boost eliminates icy sliding feel
+            const reversing = this.isGrounded && vTan.dot(wishDir) < -0.1;
+            const baseAccel = this.isGrounded
+                ? this.groundAccel * (reversing ? 1.65 : 1.0)
+                : this.airAccel * arch.airMult * aeroAirMult;
+            const accel = baseAccel * accelMult;
+            this._targetTan.copy(wishDir).multiplyScalar(maxSpeed);
+            this._diff.copy(this._targetTan).sub(vTan);
+            const diffLen = this._diff.length();
             const step = accel * dt;
-            if (diff.length() <= step) {
-                vTan.add(diff);
-            } else {
-                vTan.addScaledVector(diff.normalize(), step);
+            if (diffLen <= step) {
+                vTan.add(this._diff);
+            } else if (diffLen > 1e-6) {
+                vTan.addScaledVector(this._diff, step / diffLen);
             }
         } else if (this.isGrounded) {
-            // Crisp ground friction to prevent unintended sliding
-            const damp = Math.exp(-this.groundFriction * dt);
-            vTan.multiplyScalar(damp);
-            if (vTan.lengthSq() < 0.002) vTan.set(0, 0, 0);
+            // Crisp ground damping so player stops tightly on small platforms
+            vTan.multiplyScalar(Math.exp(-this.groundFriction * dt));
+            if (vTan.lengthSq() < 0.0025) vTan.set(0, 0, 0);
         } else {
-            // Subtle air drag for controlled platforming
-            vTan.multiplyScalar(Math.exp(-1.4 * dt));
+            // Balanced air drag for controllable landings
+            vTan.multiplyScalar(Math.exp(-1.5 * dt));
         }
 
         // Slow zone gently reduces excess tangential momentum even mid-air
-        if (speedMult < 1.0 && vTan.length() > maxSpeed) {
+        if (speedMult < 1.0 && vTan.lengthSq() > maxSpeed * maxSpeed) {
             const curLen = vTan.length();
             const newLen = THREE.MathUtils.lerp(curLen, maxSpeed, 1 - Math.exp(-10 * dt));
             vTan.multiplyScalar(newLen / curLen);
         }
 
-        // Recombine and apply gravity
+        // Recombine & apply asymmetric gravity (slight apex hang when holding jump + crisp descent)
         this.velocity.copy(vTan).add(vUp);
-        this.velocity.addScaledVector(gAcc, dt);
+        let gravScale = 1.0;
+        if (!this.isGrounded) {
+            if (vUpScalar < -0.5) gravScale = 1.22;
+            else if (this.jumpHeld && Math.abs(vUpScalar) < 2.2) gravScale = 0.86;
+        }
+        this.velocity.addScaledVector(gAcc, dt * gravScale);
 
         // Clamp terminal fall speed to prevent tunneling
         const fallSpeed = -this.velocity.dot(up);
@@ -644,7 +693,7 @@ export class PlayerController {
 
         // 3. Coyote time & Jump buffer
         if (this.isGrounded) {
-            this.coyoteTimer = 0.14 + arch.coyoteBonus;
+            this.coyoteTimer = this.coyoteDuration + arch.coyoteBonus;
         } else {
             this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
         }
@@ -653,7 +702,7 @@ export class PlayerController {
             this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
         }
 
-        if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+        const executeJump = () => {
             const currentUpVel = this.velocity.dot(up);
             const effectiveJump = this.jumpSpeed * arch.jumpMult * aeroJumpMult;
             this.velocity.addScaledVector(up, effectiveJump - currentUpVel);
@@ -661,37 +710,43 @@ export class PlayerController {
             this.groundPlatform = null;
             this.coyoteTimer = 0;
             this.jumpBufferTimer = 0;
-            this.landingSquash = -0.25;
+            this.landingSquash = -0.26;
             if (this.callbacks.onJump) {
-                this.callbacks.onJump(this.position.clone(), up.clone());
+                this.callbacks.onJump(this.position, up);
             }
+        };
+
+        if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+            executeJump();
         }
 
         // 4. Integrate position & resolve capsule-OBB collisions iteratively
         this.position.addScaledVector(this.velocity, dt);
         const preLandingSpeed = -this.velocity.dot(up);
+        const groundDotThresh = this.wasGrounded ? 0.48 : 0.58; // hysteresis stops edge flicker
 
         this.isGrounded = false;
         this.groundPlatform = null;
 
         for (let iter = 0; iter < 3; iter++) {
-            const footCenter = this.position.clone().addScaledVector(up, this.radius);
-            const headCenter = this.position.clone().addScaledVector(up, this.height - this.radius);
+            this._foot.copy(this.position).addScaledVector(up, this.radius);
+            this._head.copy(this.position).addScaledVector(up, this.height - this.radius);
 
-            for (const plat of platforms) {
+            for (let i = 0; i < platforms.length; i++) {
+                const plat = platforms[i];
                 if (!plat.isSolid()) continue;
-                const hit = intersectCapsuleOBB(footCenter, headCenter, this.radius, plat.getOBB());
+                const hit = intersectCapsuleOBB(this._foot, this._head, this.radius, plat.getOBB());
                 if (hit) {
                     this.position.addScaledVector(hit.normal, hit.depth);
-                    footCenter.addScaledVector(hit.normal, hit.depth);
-                    headCenter.addScaledVector(hit.normal, hit.depth);
+                    this._foot.addScaledVector(hit.normal, hit.depth);
+                    this._head.addScaledVector(hit.normal, hit.depth);
 
                     const vn = this.velocity.dot(hit.normal);
                     if (vn < 0) {
                         this.velocity.addScaledVector(hit.normal, -vn);
                     }
 
-                    if (hit.normal.dot(up) > 0.55) {
+                    if (hit.normal.dot(up) > groundDotThresh) {
                         this.isGrounded = true;
                         this.groundPlatform = plat;
                     }
@@ -703,38 +758,74 @@ export class PlayerController {
             }
 
             // Collide with & gently push PhysicsCubes
-            for (const cube of physicsCubes) {
-                const hit = intersectCapsuleOBB(footCenter, headCenter, this.radius, cube.getOBB());
+            for (let i = 0; i < physicsCubes.length; i++) {
+                const cube = physicsCubes[i];
+                const hit = intersectCapsuleOBB(this._foot, this._head, this.radius, cube.getOBB());
                 if (hit) {
                     this.position.addScaledVector(hit.normal, hit.depth * 0.7);
-                    footCenter.addScaledVector(hit.normal, hit.depth * 0.7);
-                    headCenter.addScaledVector(hit.normal, hit.depth * 0.7);
+                    this._foot.addScaledVector(hit.normal, hit.depth * 0.7);
+                    this._head.addScaledVector(hit.normal, hit.depth * 0.7);
 
-                    cube.nudge(hit.normal.clone().multiplyScalar(-Math.max(2, this.velocity.length())));
+                    this._nudgeVec.copy(hit.normal).multiplyScalar(-Math.max(2, this.velocity.length()));
+                    cube.nudge(this._nudgeVec);
                     const vn = this.velocity.dot(hit.normal);
                     if (vn < 0) {
                         this.velocity.addScaledVector(hit.normal, -vn * 0.85);
                     }
-                    if (hit.normal.dot(up) > 0.55) {
+                    if (hit.normal.dot(up) > groundDotThresh) {
                         this.isGrounded = true;
                     }
                 }
             }
         }
 
+        // Immediate buffered jump on landing frame (zero 1-frame delay on wall/ceiling/floor landings!)
+        if (this.isGrounded && this.jumpBufferTimer > 0) {
+            executeJump();
+        }
+
         // Landing event & squash feedback
-        if (this.isGrounded && !this.wasGrounded && preLandingSpeed > 3.2) {
-            this.landingSquash = Math.min(0.32, preLandingSpeed * 0.02);
+        if (this.isGrounded && !this.wasGrounded && preLandingSpeed > 2.8) {
+            this.landingSquash = Math.min(0.32, preLandingSpeed * 0.021);
             if (this.callbacks.onLand) {
-                this.callbacks.onLand(this.position.clone(), up.clone(), preLandingSpeed);
+                this.callbacks.onLand(this.position, up, preLandingSpeed);
             }
         }
 
-        // 5. Smooth character yaw facing: follow movement when steering, or auto-point toward next route target when idle
+        // Update contact drop-shadow directly along -up (helps judge landings on walls/ceilings & LOW quality)
+        if (this._blobShadow) {
+            this._blobRayDir.copy(up).negate();
+            this._centerTmp.copy(this.position).addScaledVector(up, 0.35);
+            let bestDist = 14.0;
+            let found = false;
+            for (let i = 0; i < platforms.length; i++) {
+                const plat = platforms[i];
+                if (!plat.isSolid()) continue;
+                const d = raycastOBB(this._centerTmp, this._blobRayDir, bestDist, plat.getOBB());
+                if (d !== null && d < bestDist) {
+                    bestDist = d;
+                    found = true;
+                }
+            }
+            if (found) {
+                const heightAbove = Math.max(0, bestDist - 0.35);
+                this._blobHitPos.copy(this._centerTmp).addScaledVector(this._blobRayDir, bestDist).addScaledVector(up, 0.04);
+                this._blobShadow.position.copy(this._blobHitPos);
+                this._blobShadow.quaternion.setFromUnitVectors(this._zAxis, up);
+                const t = Math.min(1, heightAbove / 12.0);
+                this._blobShadow.scale.setScalar(1.0 + t * 0.55);
+                this._blobShadowMat.opacity = (1 - t) * 0.44;
+                this._blobShadow.visible = true;
+            } else {
+                this._blobShadow.visible = false;
+            }
+        }
+
+        // 5. Smooth character yaw facing
         if (hasMoveInput) {
-            const invQ = this.gravity.targetQuat.clone().invert();
-            const localWish = wishDir.clone().applyQuaternion(invQ);
-            const targetLocalYaw = Math.atan2(-localWish.x, -localWish.z);
+            this._invQ.copy(this.gravity.targetQuat).invert();
+            this._localDir.copy(wishDir).applyQuaternion(this._invQ);
+            const targetLocalYaw = Math.atan2(-this._localDir.x, -this._localDir.z);
             let delta = targetLocalYaw - this.localYaw;
             while (delta > Math.PI) delta -= Math.PI * 2;
             while (delta < -Math.PI) delta += Math.PI * 2;
@@ -849,12 +940,17 @@ export class PlayerController {
     }
 
     getJetpackWorldPos() {
-        const local = new THREE.Vector3(0, 0.68, 0.32);
-        return this.visualRoot.localToWorld(local);
+        this._jetpackTmp.set(0, 0.68, 0.32);
+        return this.visualRoot.localToWorld(this._jetpackTmp);
     }
 
     dispose() {
         this.scene.remove(this.group);
+        if (this._blobShadow) {
+            this.scene.remove(this._blobShadow);
+            this._blobShadow.geometry.dispose();
+            this._blobShadow.material.dispose();
+        }
         this.group.traverse((child) => {
             if (child.geometry) child.geometry.dispose();
             if (child.material) child.material.dispose();

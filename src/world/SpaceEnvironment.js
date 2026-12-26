@@ -866,6 +866,12 @@ export class SpaceEnvironment {
 
         if (this.keyLight) {
             this.keyLight.castShadow = !isLow;
+            const targetSize = isHigh ? 1024 : 512;
+            if (!isLow && this.keyLight.shadow.mapSize.x !== targetSize) {
+                this.keyLight.shadow.mapSize.set(targetSize, targetSize);
+                this.keyLight.shadow.map?.dispose();
+                this.keyLight.shadow.map = null;
+            }
         }
         for (const n of this.nebulaSprites) {
             n.sprite.visible = !isLow;

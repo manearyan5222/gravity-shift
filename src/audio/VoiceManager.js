@@ -12,7 +12,17 @@ export class VoiceManager {
         this.audio = audioManager;
         this.voiceGain = null;
 
-        this.volume = this._loadNumber('gs_voice_vol', 0.85);
+        // Default Character Voice volume is 0% (users opt in manually in Settings).
+        // One-time migration clears prior 0.85 default without overwriting future manual choices.
+        try {
+            if (!localStorage.getItem('gs_voice_default_zero_v1')) {
+                localStorage.setItem('gs_voice_vol', '0');
+                localStorage.setItem('gs_voice_default_zero_v1', '1');
+            }
+        } catch {
+            // Ignore
+        }
+        this.volume = this._loadNumber('gs_voice_vol', 0.0);
         this.muted = this._loadBool('gs_voice_mute', false);
 
         this.bufferCache = new Map();
@@ -298,8 +308,16 @@ export class VoiceManager {
             const inVoice = lang === 'marathi'
                 ? (voices.find((v) => /mr[-_]IN/i.test(v.lang)) || voices.find((v) => /hi[-_]IN/i.test(v.lang)) || voices.find((v) => /en[-_]IN/i.test(v.lang)))
                 : (voices.find((v) => /hi[-_]IN/i.test(v.lang)) || voices.find((v) => /en[-_]IN/i.test(v.lang)));
-            if (inVoice) utt.voice = inVoice;
-            utt.lang = inVoice?.lang || (lang === 'marathi' ? 'mr-IN' : 'hi-IN');
+            // Strictly require an Indian voice so foreign/robotic OS voices NEVER speak Hinglish/Marathi.
+            if (!inVoice) {
+                this.isSpeaking = false;
+                this.currentPriority = 0;
+                this.audio.setDucking?.(false);
+                if (onPlayed) onPlayed(lineObj);
+                return true;
+            }
+            utt.voice = inVoice;
+            utt.lang = inVoice.lang;
             const p = this._fallbackProsody(lineObj.tone);
             utt.volume = Math.max(0, Math.min(1, this.volume * p.vol));
             utt.rate = p.rate;

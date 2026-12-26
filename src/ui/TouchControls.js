@@ -1,9 +1,9 @@
 /**
  * Multi-touch mobile controls:
- * - Left-side virtual analog joystick (analog X/Y + outer-ring auto-sprint)
- * - Right-side Jump button + easy 6-direction Gravity D-pad (replaces single Shift button)
- * - Corner Camera View toggle
- * - Open-area touch-drag to rotate camera simultaneously with movement
+ * - Left-side virtual analog joystick (analog X/Y + outer-ring auto-sprint glow)
+ * - Right-side enlarged primary JUMP button with instant press/touchcancel handling
+ * - Clear labeled 6-direction Gravity Pad (preserves relative 90° gravity rotation)
+ * - Corner Camera View toggle + open-area touch-drag look
  */
 export class TouchControls {
     constructor(handlers) {
@@ -26,9 +26,10 @@ export class TouchControls {
 
         this._joyTouchId = null;
         this._lookTouchId = null;
+        this._jumpTouchId = null;
         this._lastLook = { x: 0, y: 0 };
         this._joyCenter = { x: 0, y: 0 };
-        this._joyMaxRadius = 46;
+        this._joyMaxRadius = 48;
 
         this._bindEvents();
         this.updateVisibility(false);
@@ -63,14 +64,17 @@ export class TouchControls {
     }
 
     setShiftAvailable() {
-        // Legacy no-op: gravity is now controlled directly via the 6-way Gravity D-pad
+        // Legacy no-op: gravity is controlled directly via the 6-way Gravity Pad
     }
 
     resetState() {
         this._joyTouchId = null;
         this._lookTouchId = null;
+        this._jumpTouchId = null;
         this.analogX = 0;
         this.analogY = 0;
+        this.joyBase?.classList.remove('active', 'sprinting');
+        this.btnJump?.classList.remove('pressed');
         if (this.joyKnob) {
             this.joyKnob.style.transform = 'translate(-50%, -50%)';
         }
@@ -88,11 +92,10 @@ export class TouchControls {
                     if (!t) return;
                     this._joyTouchId = t.identifier;
                     const rect = this.joyBase.getBoundingClientRect();
-                    this._joyCenter = {
-                        x: rect.left + rect.width * 0.5,
-                        y: rect.top + rect.height * 0.5,
-                    };
-                    this._joyMaxRadius = Math.max(30, rect.width * 0.38);
+                    this._joyCenter.x = rect.left + rect.width * 0.5;
+                    this._joyCenter.y = rect.top + rect.height * 0.5;
+                    this._joyMaxRadius = Math.max(32, rect.width * 0.40);
+                    this.joyBase.classList.add('active');
                     this._updateJoystick(t.clientX, t.clientY);
                 },
                 { passive: false }
@@ -113,9 +116,7 @@ export class TouchControls {
                         const dy = t.clientY - this._lastLook.y;
                         this._lastLook.x = t.clientX;
                         this._lastLook.y = t.clientY;
-                        if (this.handlers.onLook) {
-                            this.handlers.onLook(dx * 1.35, dy * 1.35);
-                        }
+                        this.handlers.onLook?.(dx * 1.35, dy * 1.35);
                     }
                 }
             },
@@ -128,18 +129,22 @@ export class TouchControls {
                     this._joyTouchId = null;
                     this.analogX = 0;
                     this.analogY = 0;
+                    this.joyBase?.classList.remove('active', 'sprinting');
                     if (this.joyKnob) {
                         this.joyKnob.style.transform = 'translate(-50%, -50%)';
                     }
                 } else if (t.identifier === this._lookTouchId) {
                     this._lookTouchId = null;
+                } else if (t.identifier === this._jumpTouchId) {
+                    this._jumpTouchId = null;
+                    this.btnJump?.classList.remove('pressed');
+                    this.handlers.onJumpEnd?.();
                 }
             }
         };
         window.addEventListener('touchend', endTouch);
         window.addEventListener('touchcancel', endTouch);
 
-        // Touch drag on open viewport to look around
         const canvas = document.getElementById('game-canvas');
         if (canvas) {
             canvas.addEventListener(
@@ -163,19 +168,32 @@ export class TouchControls {
                 (e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    const t = e.changedTouches[0];
+                    if (t) this._jumpTouchId = t.identifier;
+                    this.btnJump.classList.add('pressed');
                     this.handlers.onJumpStart?.();
                 },
                 { passive: false }
             );
-            this.btnJump.addEventListener('touchend', (e) => {
+            const endJumpTouch = (e) => {
                 e.preventDefault();
+                this._jumpTouchId = null;
+                this.btnJump.classList.remove('pressed');
                 this.handlers.onJumpEnd?.();
-            });
+            };
+            this.btnJump.addEventListener('touchend', endJumpTouch, { passive: false });
+            this.btnJump.addEventListener('touchcancel', endJumpTouch, { passive: false });
             this.btnJump.addEventListener('mousedown', (e) => {
                 e.stopPropagation();
+                this.btnJump.classList.add('pressed');
                 this.handlers.onJumpStart?.();
             });
-            this.btnJump.addEventListener('mouseup', () => this.handlers.onJumpEnd?.());
+            const endJumpMouse = () => {
+                this.btnJump.classList.remove('pressed');
+                this.handlers.onJumpEnd?.();
+            };
+            this.btnJump.addEventListener('mouseup', endJumpMouse);
+            this.btnJump.addEventListener('mouseleave', endJumpMouse);
         }
 
         if (this.gravPad) {
@@ -185,7 +203,8 @@ export class TouchControls {
                     e.stopPropagation();
                     const dir = btn.dataset.gdir;
                     if (dir) {
-                        // Active highlight is synced by GameManager after resolving relative 90° rotation
+                        btn.classList.add('tap-flash');
+                        setTimeout(() => btn.classList.remove('tap-flash'), 120);
                         this.handlers.onManualGravity?.(dir);
                     }
                 };
@@ -216,7 +235,9 @@ export class TouchControls {
             dy = (dy / dist) * this._joyMaxRadius;
         }
         this.analogX = dx / this._joyMaxRadius;
-        this.analogY = -dy / this._joyMaxRadius; // Up on joystick = +forward
+        this.analogY = -dy / this._joyMaxRadius;
+        const mag = Math.hypot(this.analogX, this.analogY);
+        this.joyBase?.classList.toggle('sprinting', mag > 0.86);
 
         if (this.joyKnob) {
             this.joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
@@ -228,7 +249,7 @@ export class TouchControls {
         return {
             analogX: Math.abs(this.analogX) > 0.08 ? this.analogX : 0,
             analogY: Math.abs(this.analogY) > 0.08 ? this.analogY : 0,
-            sprint: mag > 0.88,
+            sprint: mag > 0.86,
         };
     }
 }

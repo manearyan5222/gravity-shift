@@ -5,7 +5,7 @@ Read [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the full commit history, file map,
 ## Project Summary
 - **Name:** GRAVITY SHIFT (by **Aryan Mane**) — 3D six-directional gravity platformer built with vanilla ES modules + Three.js (no build bundler), FastAPI + WebSocket backend (auth, multiplayer race, phone-as-controller), and native Android WebView APK wrapper.
 - **Game Modes:** 10-Sector Campaign (unique biomes, 3 relic coins/level), Infinity Run (1 life, endless), Gravity Shift Puzzles (3-second deterministic morphing arenas), Multiplayer Race (2–4 players + offline ghost bot fallback).
-- **Latest commit:** `96f58fa` (`main` branch).
+- **Latest commit:** updated after `7bb5081` (player-feedback upgrade + 440 native Indian voice clips; check `git log -1`).
 
 ## Run / Build / Verify Commands (Windows PowerShell)
 - **Local static web preview:** `python -m http.server 8080` (open `http://127.0.0.1:8080/index.html`; note `/api/auth/me` 404 is expected without FastAPI).
@@ -20,9 +20,10 @@ Read [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the full commit history, file map,
 ## Current State & Next Pending Task (Voice Overhaul)
 - Dialogue banks were replaced at `0cbfde4` with **220 approved Hindi (`HI-001`–`HI-220`)** and **220 approved Marathi (`MR-001`–`MR-220`)** fourth-wall-breaking lines across **20 triggers × 11 lines** and **12 emotions** — see `docs/voice_overhaul/`.
 - Settings dropdown (`#setting-dialogue-lang`) uses exact labels **`Hindi`** / **`Marathi`**, backed by independent persistent shuffle-bags (`gs_dialogue_bag_hindi_v3`, `gs_dialogue_bag_marathi_v3`) in `src/audio/DialogueManager.js`.
-- `assets/voice/svara/manifest.json` currently has **`hi: []`, `mr: []`** (zero 404 spam; `VoiceManager.js` falls back to Web Speech `hi-IN`/`mr-IN` until real MP3s are installed).
-- Legacy `edge-tts` files (**333 HI + 215 MR** in `assets/voice/d*.mp3` and `assets/voice/mr/m*.mp3`) are still on disk unused until `--clean-legacy` runs.
-- `gravity-shift-web-itchio.zip` (`5.17 MB`) and `gravity-shift.apk` (`6.57 MB`) are **stale (built at `48d87f9`)** — intentionally waiting to be rebuilt once the new voice clips land.
+- `assets/voice/svara/manifest.json` now lists **220 Hindi (`HI-001`–`HI-220`)** + **220 Marathi (`MR-001`–`MR-220`)** native Indian male neural clips (`provider: "edge-tts-indian"`, `hi-IN-MadhurNeural` & `mr-IN-ManoharNeural`, `11.93 MB`, generated via `scripts/generate_indian_voices.py`). `VoiceManager.js` also strictly rejects non-Indian fallback voices (`hi-IN`/`mr-IN`/`en-IN` only).
+- **Character Voice defaults to `0%`** (`gs_voice_vol = '0'`, one-time migration `gs_voice_default_zero_v1`). Users opt in manually in Settings. All dialogue banks, voice assets, and legacy files are preserved intact.
+- **Player-feedback upgrade (2026-12-26):** zero-alloc `Collision.js` (broad-phase reject + exact endcaps), `ParticleSystem.js` (true object pool), `CameraController.js`, `PlayerController.js` (coyote `0.15s`, jump buffer `0.16s`, variable jump cut, apex hang, reversal boost, contact shadow), `PostProcessor.js` (skip HDR passes on `MEDIUM`), `SpaceEnvironment.js` (dynamic shadow scaling), `AUTO` adaptive quality, playable `Training Bay` tutorial (`src/levels/TutorialLevel.js`, skippable + replayable from Main Menu `#btn-tutorial`), touch control feedback (`.pressed`/`.sprinting`/`.tap-flash` + 2-line Gravity Pad).
+- `gravity-shift-web-itchio.zip` (`15.18 MB`, `1038` files) was rebuilt with these updates. `gravity-shift.apk` (`6.57 MB`) is **stale** until rebuilt with `$env:GS_KEYSTORE_PASS` set.
 - **What the user plans to send next:** **their own voice recording(s)** covering the Hindi & Marathi dialogue packs in one (or more) voice messages (`.ogg`/`.opus`/`.m4a`/`.mp3`/`.wav`, ~2s pause between lines).
   - **Rules explicitly set by the user:**
     1. **Skipped lines = intentionally omitted** (only lines actually recorded go into the final game).
