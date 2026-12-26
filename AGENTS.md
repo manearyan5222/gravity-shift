@@ -1,0 +1,39 @@
+# AGENTS.md — GRAVITY SHIFT (Codex Context)
+
+Read [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the full commit history, file map, voice-pack recipe, and known issues before making edits.
+
+## Project Summary
+- **Name:** GRAVITY SHIFT (by **Aryan Mane**) — 3D six-directional gravity platformer built with vanilla ES modules + Three.js (no build bundler), FastAPI + WebSocket backend (auth, multiplayer race, phone-as-controller), and native Android WebView APK wrapper.
+- **Game Modes:** 10-Sector Campaign (unique biomes, 3 relic coins/level), Infinity Run (1 life, endless), Gravity Shift Puzzles (3-second deterministic morphing arenas), Multiplayer Race (2–4 players + offline ghost bot fallback).
+- **Latest commit:** `96f58fa` (`main` branch).
+
+## Run / Build / Verify Commands (Windows PowerShell)
+- **Local static web preview:** `python -m http.server 8080` (open `http://127.0.0.1:8080/index.html`; note `/api/auth/me` 404 is expected without FastAPI).
+- **Full server (auth + multiplayer + phone controller):** `python serve.py` (see `.env.example`).
+- **Rebuild web ZIP + signed APK after audio/code changes:**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts/finish_svara_upgrade.ps1 -ZipPath "<path\to\voices.zip>"
+  ```
+  (Or rebuild individually: `scripts/install_svara_voices.py`, zip `['index.html','manifest.webmanifest','service-worker.js','assets','src','styles','vendor']` → `gravity-shift-web-itchio.zip`, then `powershell -ExecutionPolicy Bypass -File android/build_apk.ps1` → `gravity-shift.apk`.)
+- **Existing tests:** `tests/play_all_tests.py`, `tests/verify_handoff.py`. Use `socketserver.ThreadingTCPServer` (single-threaded stalls parallel ES modules) and `;` instead of `&&` in PowerShell.
+
+## Current State & Next Pending Task (Voice Overhaul)
+- Dialogue banks were replaced at `0cbfde4` with **220 approved Hindi (`HI-001`–`HI-220`)** and **220 approved Marathi (`MR-001`–`MR-220`)** fourth-wall-breaking lines across **20 triggers × 11 lines** and **12 emotions** — see `docs/voice_overhaul/`.
+- Settings dropdown (`#setting-dialogue-lang`) uses exact labels **`Hindi`** / **`Marathi`**, backed by independent persistent shuffle-bags (`gs_dialogue_bag_hindi_v3`, `gs_dialogue_bag_marathi_v3`) in `src/audio/DialogueManager.js`.
+- `assets/voice/svara/manifest.json` currently has **`hi: []`, `mr: []`** (zero 404 spam; `VoiceManager.js` falls back to Web Speech `hi-IN`/`mr-IN` until real MP3s are installed).
+- Legacy `edge-tts` files (**333 HI + 215 MR** in `assets/voice/d*.mp3` and `assets/voice/mr/m*.mp3`) are still on disk unused until `--clean-legacy` runs.
+- `gravity-shift-web-itchio.zip` (`5.17 MB`) and `gravity-shift.apk` (`6.57 MB`) are **stale (built at `48d87f9`)** — intentionally waiting to be rebuilt once the new voice clips land.
+- **What the user plans to send next:** **their own voice recording(s)** covering the Hindi & Marathi dialogue packs in one (or more) voice messages (`.ogg`/`.opus`/`.m4a`/`.mp3`/`.wav`, ~2s pause between lines).
+  - **Rules explicitly set by the user:**
+    1. **Skipped lines = intentionally omitted** (only lines actually recorded go into the final game).
+    2. **User's own new/ad-libbed lines = add them** with matching gameplay trigger & emotion.
+    3. **Repeated/similar takes or jokes = deduplicate** (keep only the single best take).
+    4. **Change the voice timbre** while keeping the user's **exact dialogue, Mumbai/Thane accent, laughs, shouting, whispers, and emotion** (local `ffmpeg 9.0.2` already has `rubberband`, `silencedetect`, and `asetrate`!). Generate **2–3 quick preview morphs first** so the user picks the character voice before batch-processing all clips, installing into `assets/voice/svara/{hi,mr}/`, updating `manifest.json` + banks, cleaning legacy `edge-tts` clips, and rebuilding ZIP + APK.
+
+## Non-Negotiable Constraints & Preferences
+- **Do NOT rebuild the game from scratch** or break 10-level campaign, 6-axis relative gravity (`90°` roll per tap), Infinity Run, Gravity Shift puzzles, Multiplayer, customization (left-framed 3D astronaut in landscape), zero-scroll Free Fire landscape dashboard, background hard-mute/RAF pause, or `0f69831` security hardening.
+- **No paid APIs / no copyrighted audio / no external runtime internet requirement** for gameplay audio. Cloud TTS APIs (Sarvam, ElevenLabs, Google, Azure) ban severe profanity (`gaalis`/`shivya`) in ToS — keep audio local/self-hosted or user-recorded.
+- **Low-RAM laptop:** `Intel Core i3-1005G1` (2 cores @ `1.20 GHz`), `7.77 GB` RAM (`~2.3 GB` free), Intel UHD Graphics (no CUDA GPU). Do **not** download heavy local LLMs/TTS (cached `Kokoro-82M` + `bol-tts-marathi` ONNX models were intentionally deleted at the user's request), Docker, or SonarQube CLI.
+- **Play Store note:** Unfiltered Hindi/Marathi profanity requires a **Mature / 18+** content rating.
+- **Honesty rule:** Never claim audio was subjectively listened to by ear or tested on a physical Android phone unless that actually happened.
+- **Never commit secrets or binaries:** `.env`, `*.keystore`, `*.idsig`, `data/`, `android/build/` are gitignored; keep untracked ZIP/APK out of git commits.
