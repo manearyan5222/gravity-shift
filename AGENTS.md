@@ -14,7 +14,7 @@ Read [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the full commit history, file map,
   ```powershell
   powershell -ExecutionPolicy Bypass -File scripts/finish_svara_upgrade.ps1 -ZipPath "<path\to\voices.zip>"
   ```
-  (Or rebuild individually: `scripts/install_svara_voices.py`, zip `['index.html','manifest.webmanifest','service-worker.js','assets','src','styles','vendor']` → `gravity-shift-web-itchio.zip`, then `powershell -ExecutionPolicy Bypass -File android/build_apk.ps1` → `gravity-shift.apk`.)
+  (Or rebuild individually: `scripts/install_svara_voices.py`, zip `['index.html','manifest.webmanifest','service-worker.js','assets','src','styles','vendor']` → `gravity-shift-web-itchio.zip`, then set `$env:GS_KEYSTORE_PASS` and run `powershell -ExecutionPolicy Bypass -File android/build_apk.ps1` → `gravity-shift.apk`.)
 - **Existing tests:** `tests/play_all_tests.py`, `tests/verify_handoff.py`. Use `socketserver.ThreadingTCPServer` (single-threaded stalls parallel ES modules) and `;` instead of `&&` in PowerShell.
 
 ## Current State & Next Pending Task (Voice Overhaul)

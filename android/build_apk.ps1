@@ -68,19 +68,24 @@ $AlignedApk = Join-Path $BuildDir "aligned.apk"
 & $ZipAlign -f -p 4 $UnalignedApk $AlignedApk
 if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
 
+$KsPass = $env:GS_KEYSTORE_PASS
+if ([string]::IsNullOrWhiteSpace($KsPass)) {
+    throw "Set GS_KEYSTORE_PASS environment variable before building/signing the APK."
+}
+
 $Keystore = Join-Path $AndroidDir "gravity-shift.keystore"
 if (!(Test-Path $Keystore)) {
     Write-Host "8. Generating signing keystore..."
     & keytool -genkeypair -v -keystore $Keystore -alias gravityshift `
         -keyalg RSA -keysize 2048 -validity 10000 `
-        -storepass gravityshift -keypass gravityshift `
+        -storepass $KsPass -keypass $KsPass `
         -dname "CN=Aryan Mane, OU=GameDev, O=GravityShift, L=India, S=MH, C=IN"
     if ($LASTEXITCODE -ne 0) { throw "keytool failed" }
 }
 
 $OutApk = Join-Path $ProjRoot "gravity-shift.apk"
 Write-Host "9. Signing APK -> $OutApk..."
-& $ApkSigner sign --ks $Keystore --ks-pass pass:gravityshift --key-pass pass:gravityshift --out $OutApk $AlignedApk
+& $ApkSigner sign --ks $Keystore --ks-pass "pass:$KsPass" --key-pass "pass:$KsPass" --out $OutApk $AlignedApk
 if ($LASTEXITCODE -ne 0) { throw "apksigner sign failed" }
 
 Write-Host "10. Verifying APK signature..."
