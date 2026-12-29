@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gravity-shift-shell-v2';
+const CACHE_NAME = 'gravity-shift-shell-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',

@@ -131,9 +131,7 @@ export class UIManager {
             sfxSlider: document.getElementById('setting-sfx'),
             sfxVal: document.getElementById('setting-sfx-val'),
             btnMuteSfx: document.getElementById('btn-mute-sfx'),
-            voiceSlider: document.getElementById('setting-voice'),
-            voiceVal: document.getElementById('setting-voice-val'),
-            btnMuteVoice: document.getElementById('btn-mute-voice'),
+            popupMsgsSelect: document.getElementById('setting-popup-msgs'),
             dialogueLangSelect: document.getElementById('setting-dialogue-lang'),
             serverUrlInput: document.getElementById('setting-server-url'),
             sensSlider: document.getElementById('setting-sens'),
@@ -332,15 +330,11 @@ export class UIManager {
             this.handlers.onSfxVolumeChange(v);
         });
 
-        this.el.voiceSlider?.addEventListener('input', (e) => {
-            const v = parseFloat(e.target.value);
-            this.el.voiceVal.textContent = `${Math.round(v * 100)}%`;
-            this.handlers.onVoiceVolumeChange(v);
-        });
-
         this.el.btnMuteMusic?.addEventListener('click', () => this.handlers.onToggleMusicMute());
         this.el.btnMuteSfx?.addEventListener('click', () => this.handlers.onToggleSfxMute());
-        this.el.btnMuteVoice?.addEventListener('click', () => this.handlers.onToggleVoiceMute());
+        this.el.popupMsgsSelect?.addEventListener('change', (e) => {
+            this.handlers.onPopupMessagesChange?.(e.target.value === 'ON');
+        });
         this.el.dialogueLangSelect?.addEventListener('change', (e) => {
             this.handlers.onDialogueLanguageChange?.(e.target.value);
         });
@@ -444,10 +438,9 @@ export class UIManager {
         touchMode = 'AUTO',
         orientationMode = 'AUTO',
         quality = 'AUTO',
-        voiceVol = 0.0,
+        popupMsgsEnabled = false,
         musicMuted = false,
         sfxMuted = false,
-        voiceMuted = false,
         serverUrl = '',
         dialogueLang = 'hindi'
     ) {
@@ -455,11 +448,8 @@ export class UIManager {
         this.el.musicVal.textContent = `${Math.round(musicVol * 100)}%`;
         this.el.sfxSlider.value = String(sfxVol);
         this.el.sfxVal.textContent = `${Math.round(sfxVol * 100)}%`;
-        if (this.el.voiceSlider && this.el.voiceVal) {
-            this.el.voiceSlider.value = String(voiceVol);
-            this.el.voiceVal.textContent = `${Math.round(voiceVol * 100)}%`;
-        }
-        this.updateMuteButtons({ musicMuted, sfxMuted, voiceMuted });
+        this.setPopupMessagesEnabled(popupMsgsEnabled);
+        this.updateMuteButtons({ musicMuted, sfxMuted });
         if (this.el.serverUrlInput && serverUrl) {
             this.el.serverUrlInput.value = serverUrl;
         }
@@ -473,6 +463,16 @@ export class UIManager {
         this.setDialogueLanguage(dialogueLang);
     }
 
+    setPopupMessagesEnabled(enabled) {
+        if (this.el.popupMsgsSelect) {
+            this.el.popupMsgsSelect.value = enabled ? 'ON' : 'OFF';
+        }
+        if (!enabled && this.el.hudVoiceCaption) {
+            this.el.hudVoiceCaption.classList.add('hidden');
+            this.voiceCaptionTimer = 0;
+        }
+    }
+
     setDialogueLanguage(lang) {
         if (this.el.dialogueLangSelect) {
             const val = String(lang || '').toLowerCase();
@@ -480,7 +480,7 @@ export class UIManager {
         }
     }
 
-    updateMuteButtons({ musicMuted, sfxMuted, voiceMuted }) {
+    updateMuteButtons({ musicMuted, sfxMuted }) {
         const apply = (btn, isMuted) => {
             if (!btn) return;
             btn.classList.toggle('muted', Boolean(isMuted));
@@ -488,7 +488,6 @@ export class UIManager {
         };
         apply(this.el.btnMuteMusic, musicMuted);
         apply(this.el.btnMuteSfx, sfxMuted);
-        apply(this.el.btnMuteVoice, voiceMuted);
     }
 
     setQuality(quality) {

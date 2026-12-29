@@ -122,16 +122,6 @@ export class AudioManager {
             this.sfxGain = this.ctx.createGain();
             this.sfxGain.gain.value = this._effectiveSfxGain();
             this.sfxGain.connect(this.compressor);
-
-            this.voice.attachContext(this.ctx, this.compressor);
-            // Warm up a few starter clips silently
-            this.voice.preload([
-                './assets/voice/d001.mp3',
-                './assets/voice/d027.mp3',
-                './assets/voice/d054.mp3',
-                './assets/voice/d092.mp3',
-                './assets/voice/d118.mp3',
-            ]);
         }
 
         if (this.ctx.state === 'suspended') {
@@ -201,6 +191,14 @@ export class AudioManager {
         if (this.sfxGain && this.ctx) {
             this.sfxGain.gain.setTargetAtTime(this._effectiveSfxGain(), this.ctx.currentTime, 0.05);
         }
+    }
+
+    setPopupMessagesEnabled(enabled) {
+        this.voice.setPopupEnabled(enabled);
+    }
+
+    getPopupMessagesEnabled() {
+        return Boolean(this.voice.popupEnabled);
     }
 
     setVoiceVolume(val) {

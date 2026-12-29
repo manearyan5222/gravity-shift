@@ -45,6 +45,7 @@ export class GameManager {
         // Subsystems
         this.audio = new AudioManager();
         this.audio.voice.onCaption = (text, tone, dur) => {
+            if (!this.audio.getPopupMessagesEnabled()) return;
             this.ui?.showVoiceCaption(text, tone, dur);
         };
         this.materialLib = new MaterialLibrary(this.renderer);
@@ -451,25 +452,40 @@ export class GameManager {
             },
             onMusicVolumeChange: (v) => this.audio.setMusicVolume(v),
             onSfxVolumeChange: (v) => this.audio.setSfxVolume(v),
-            onVoiceVolumeChange: (v) => this.audio.setVoiceVolume(v),
+            onPopupMessagesChange: (enabled) => {
+                this.audio.setPopupMessagesEnabled(enabled);
+                this.ui.setPopupMessagesEnabled(enabled);
+                this.audio.playMenuClick();
+                if (enabled) {
+                    const isMr = this.audio.getDialogueLanguage() === 'marathi';
+                    this.ui.showVoiceCaption(
+                        isMr
+                            ? 'Popup msgs ON! Marathi mode ready.'
+                            : 'Popup msgs ON! Hindi mode ready.',
+                        'GENUINELY_IMPRESSED',
+                        2.6
+                    );
+                }
+            },
             onDialogueLanguageChange: (lang) => {
                 const applied = this.audio.setDialogueLanguage(lang);
                 this.ui.setDialogueLanguage(applied);
                 this.audio.playMenuClick();
-                this.ui.showVoiceCaption(
-                    applied === 'marathi'
-                        ? 'Marathi active! Chal suru karuya!'
-                        : 'Hindi active! Chal shuru karte hain!',
-                    'GENUINELY_IMPRESSED',
-                    2.6
-                );
+                if (this.audio.getPopupMessagesEnabled()) {
+                    this.ui.showVoiceCaption(
+                        applied === 'marathi'
+                            ? 'Marathi active! Chal suru karuya!'
+                            : 'Hindi active! Chal shuru karte hain!',
+                        'GENUINELY_IMPRESSED',
+                        2.6
+                    );
+                }
             },
             onToggleMusicMute: () => {
                 this.audio.setMusicMuted(!this.audio.musicMuted);
                 this.ui.updateMuteButtons({
                     musicMuted: this.audio.musicMuted,
                     sfxMuted: this.audio.sfxMuted,
-                    voiceMuted: this.audio.voice.muted,
                 });
             },
             onToggleSfxMute: () => {
@@ -477,15 +493,6 @@ export class GameManager {
                 this.ui.updateMuteButtons({
                     musicMuted: this.audio.musicMuted,
                     sfxMuted: this.audio.sfxMuted,
-                    voiceMuted: this.audio.voice.muted,
-                });
-            },
-            onToggleVoiceMute: () => {
-                this.audio.setVoiceMuted(!this.audio.voice.muted);
-                this.ui.updateMuteButtons({
-                    musicMuted: this.audio.musicMuted,
-                    sfxMuted: this.audio.sfxMuted,
-                    voiceMuted: this.audio.voice.muted,
                 });
             },
             onServerUrlChange: (url) => {
@@ -566,10 +573,9 @@ export class GameManager {
             savedTouchMode,
             savedOrientation,
             savedQuality,
-            this.audio.voice.volume,
+            this.audio.getPopupMessagesEnabled(),
             this.audio.musicMuted,
             this.audio.sfxMuted,
-            this.audio.voice.muted,
             this.account.getServerUrl(),
             this.audio.getDialogueLanguage()
         );
@@ -754,14 +760,15 @@ export class GameManager {
             if (s.quality) this.setQualityMode(s.quality);
             if (typeof s.musicVol === 'number') this.audio.setMusicVolume(s.musicVol);
             if (typeof s.sfxVol === 'number') this.audio.setSfxVolume(s.sfxVol);
-            if (typeof s.voiceVol === 'number') this.audio.setVoiceVolume(s.voiceVol);
+            if (typeof s.popupMsgsEnabled === 'boolean') {
+                this.audio.setPopupMessagesEnabled(s.popupMsgsEnabled);
+                this.ui.setPopupMessagesEnabled(s.popupMsgsEnabled);
+            }
             if (typeof s.musicMuted === 'boolean') this.audio.setMusicMuted(s.musicMuted);
             if (typeof s.sfxMuted === 'boolean') this.audio.setSfxMuted(s.sfxMuted);
-            if (typeof s.voiceMuted === 'boolean') this.audio.setVoiceMuted(s.voiceMuted);
             this.ui.updateMuteButtons({
                 musicMuted: this.audio.musicMuted,
                 sfxMuted: this.audio.sfxMuted,
-                voiceMuted: this.audio.voice.muted,
             });
             if (typeof s.sensScale === 'number') {
                 this.sensitivityScale = s.sensScale;
@@ -820,10 +827,9 @@ export class GameManager {
                 quality: this._loadStringSetting('gs_quality', 'HIGH'),
                 musicVol: this.audio.musicVolume,
                 sfxVol: this.audio.sfxVolume,
-                voiceVol: this.audio.voice.volume,
+                popupMsgsEnabled: this.audio.getPopupMessagesEnabled(),
                 musicMuted: this.audio.musicMuted,
                 sfxMuted: this.audio.sfxMuted,
-                voiceMuted: this.audio.voice.muted,
                 sensScale: this.sensitivityScale,
                 viewMode: this.cameraController.mode,
                 mouseEnabled: this.mouseControlsEnabled,
