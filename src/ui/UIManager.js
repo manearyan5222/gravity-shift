@@ -60,6 +60,7 @@ export class UIManager {
             hudTutorialCard: document.getElementById('hud-tutorial-card'),
             tutorialStepTitle: document.getElementById('tutorial-step-title'),
             tutorialStepText: document.getElementById('tutorial-step-text'),
+            tutorialStepExtra: document.getElementById('tutorial-step-extra'),
             tutorialDots: document.getElementById('tutorial-dots'),
             btnTutorialNext: document.getElementById('btn-tutorial-next'),
             deathFlash: document.getElementById('death-flash'),
@@ -613,18 +614,66 @@ export class UIManager {
         this.el.hudMpCountdown?.classList.add('hidden');
     }
 
-    updateTutorialCard(step, index = 0, total = 5) {
+    updateTutorialCard(step, index = 0, total = 8, activeClassId = 'SPRINTER') {
         const card = this.el.hudTutorialCard;
         if (!card) return;
         if (!step) {
             card.classList.add('hidden');
+            document.getElementById('screen-hud')?.classList.remove('tutorial-mode');
             return;
         }
         card.classList.remove('hidden');
+        document.getElementById('screen-hud')?.classList.add('tutorial-mode');
         this.el.hudVoiceCaption?.classList.add('hidden');
         this.voiceCaptionTimer = 0;
         if (this.el.tutorialStepTitle) this.el.tutorialStepTitle.textContent = step.title;
         if (this.el.tutorialStepText) this.el.tutorialStepText.textContent = step.text;
+        if (this.el.tutorialStepExtra) {
+            const extra = this.el.tutorialStepExtra;
+            extra.innerHTML = '';
+            const hasChips = Array.isArray(step.chips) && step.chips.length > 0;
+            const hasClasses = Boolean(step.showClassPicker);
+            if (!hasChips && !hasClasses) {
+                extra.classList.add('hidden');
+            } else {
+                extra.classList.remove('hidden');
+                if (hasChips) {
+                    const row = document.createElement('div');
+                    row.className = 'tutorial-chips';
+                    for (const ch of step.chips) {
+                        const pill = document.createElement('span');
+                        pill.className = 'tutorial-chip';
+                        pill.style.setProperty('--tc', ch.color || '#38bdf8');
+                        pill.textContent = ch.label;
+                        row.appendChild(pill);
+                    }
+                    extra.appendChild(row);
+                }
+                if (hasClasses) {
+                    const row = document.createElement('div');
+                    row.className = 'tutorial-class-row';
+                    const classes = [
+                        { id: 'SPRINTER', name: 'Sprinter', perk: '+10% Speed', color: '#38bdf8' },
+                        { id: 'ACROBAT', name: 'Acrobat', perk: '+10% Jump/Air', color: '#4ade80' },
+                        { id: 'TITAN', name: 'Titan', perk: 'Guard / 6s', color: '#fbbf24' },
+                    ];
+                    for (const cls of classes) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'tutorial-class-btn' + (activeClassId === cls.id ? ' active' : '');
+                        btn.style.setProperty('--tc', cls.color);
+                        btn.innerHTML = `<strong>${cls.name}</strong><small>${cls.perk}</small>`;
+                        btn.addEventListener('click', () => {
+                            row.querySelectorAll('.tutorial-class-btn').forEach((b) => b.classList.remove('active'));
+                            btn.classList.add('active');
+                            this.handlers.onTutorialClassSelect?.(cls.id);
+                        });
+                        row.appendChild(btn);
+                    }
+                    extra.appendChild(row);
+                }
+            }
+        }
         if (this.el.btnTutorialNext) {
             this.el.btnTutorialNext.textContent = index >= total - 1 ? 'Start Playing →' : 'Next →';
         }

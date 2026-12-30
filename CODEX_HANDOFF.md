@@ -34,7 +34,8 @@ This document summarizes everything built, changed, verified, and pending so Cod
 | `fac331c` | Removed all voice recordings; text-only popup messages (default OFF) with Settings toggle |
 | `fd414c1` | Public web portal (GitHub Pages `.nojekyll`, Open Graph, `Fullscreen`), itch.io removal, 3-card Mode Select, `MiniCharacterBubble.js` |
 | `1d302f8` | Phone-as-Controller QR pairing UX fix (`start_phone_controller.bat`, `#phone-server-url`, `renderPhonePairingError`, `GS_HOST=0.0.0.0`) |
-| *(latest)* | **Avatar popups ON + longer + preemption + 3D customizable visor faces + matching mini-bot + phone QR/manual tabs:** `VoiceManager.js` defaults `ON` (`gs_popup_default_on_v2`), `5.5–9.5s` display, immediate preemption (`DialogueManager.js` removes `isSpeaking` gate); `PlayerController.js` adds 6 `FACE_STYLES` on curved visor decal and fixes front-facing visor dome (`rotation.x = -Math.PI * 0.5`); `GameManager.js` opens Customize bay front-facing (`yaw = Math.PI - 0.30`); `MiniCharacterBubble.js` mirrors 3D astronaut silhouette & selected face; `/controller` adds separate `Scan QR Code` (live camera + photo upload `POST /api/controller/decode-qr` with OpenCV quiet-zone retry) and `Enter Code` tabs. |
+| `45d4d91` | Avatar popups ON + longer + preemption, 6 customizable 3D visor faces (fixed front dome orientation), matching mini-bot, split phone QR/manual tabs |
+| *(latest)* | **Complete 6-Bay Training Bay Tutorial (replaces need for Field Manual):** `TutorialLevel.js` expanded to 6 interactive bays / 8 steps covering 6-axis gravity chamber, `FAST`/`SLOW` zones, all 5 special platforms (+ safety catch floor & recovery bounce pads), all 6 obstacles, all 3 power-ups (+ Magnet demo coins), `HELPER`/`HUNTER` bots, live `Sprinter`/`Acrobat`/`Titan` class switcher in Step 8, and 23 holographic 3D labels (`LevelManager._buildHoloLabels`); docked tutorial card top-left so center 3D view and banners stay clear; SW bumped to `v6`. |
 
 ---
 

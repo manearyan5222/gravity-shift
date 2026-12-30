@@ -256,6 +256,11 @@ export class GameManager {
                 this.audio.playMenuClick();
                 this._nextTutorialStep();
             },
+            onTutorialClassSelect: (characterId) => {
+                this.audio.playMenuClick();
+                this.setPlayerCustomization({ characterId });
+                this.ui.showBanner(`CLASS: ${characterId}`, '#38bdf8', 1.1);
+            },
             onOpenModes: () => {
                 this.audio.unlock();
                 this._refreshAccountSummaries();
@@ -1538,8 +1543,13 @@ export class GameManager {
             this.mouseControlsEnabled,
             this.touchControls.isActive()
         );
-        this.ui.updateTutorialCard(this.tutorialSteps[0], 0, this.tutorialSteps.length);
-        this.ui.showBanner('TRAINING BAY — PRACTICE OR SKIP ANYTIME', '#38bdf8', 1.8);
+        this.ui.updateTutorialCard(
+            this.tutorialSteps[0],
+            0,
+            this.tutorialSteps.length,
+            this.player.customization?.characterId
+        );
+        this.ui.showBanner('TRAINING BAY (6 BAYS) — MASTER EVERYTHING OR SKIP', '#38bdf8', 2.0);
     }
 
     _advanceTutorialIfAction(action) {
@@ -1550,7 +1560,23 @@ export class GameManager {
             this.ui.updateTutorialCard(
                 this.tutorialSteps[this.tutorialStepIdx],
                 this.tutorialStepIdx,
-                this.tutorialSteps.length
+                this.tutorialSteps.length,
+                this.player.customization?.characterId
+            );
+            this.audio.playCheckpoint();
+        }
+    }
+
+    _setTutorialStepAtLeast(action) {
+        if (!this.tutorialActive) return;
+        const targetIdx = this.tutorialSteps.findIndex((s) => s.action === action);
+        if (targetIdx > this.tutorialStepIdx) {
+            this.tutorialStepIdx = targetIdx;
+            this.ui.updateTutorialCard(
+                this.tutorialSteps[this.tutorialStepIdx],
+                this.tutorialStepIdx,
+                this.tutorialSteps.length,
+                this.player.customization?.characterId
             );
             this.audio.playCheckpoint();
         }
@@ -1563,7 +1589,8 @@ export class GameManager {
             this.ui.updateTutorialCard(
                 this.tutorialSteps[this.tutorialStepIdx],
                 this.tutorialStepIdx,
-                this.tutorialSteps.length
+                this.tutorialSteps.length,
+                this.player.customization?.characterId
             );
         } else {
             this._finishTutorial(false);
@@ -1588,7 +1615,7 @@ export class GameManager {
             this.exitPointerLock();
             this.touchControls.updateVisibility(false);
             this.ui.showScreen('mainMenu');
-            if (!skipped) this.ui.showBanner('TRAINING COMPLETE! READY TO PLAY!', '#4ade80', 1.8);
+            if (!skipped) this.ui.showBanner('ALL MECHANICS MASTERED — READY TO PLAY!', '#4ade80', 2.0);
         }
     }
 
@@ -2500,6 +2527,16 @@ export class GameManager {
                     if (!this.lastSafePos) this.lastSafePos = this.player.position.clone();
                     else this.lastSafePos.copy(this.player.position);
                     this.lastSafeGravity = this.player.gravity.directionId;
+                }
+
+                if (this.tutorialActive) {
+                    const pz = this.player.position.z;
+                    if (pz < -128) this._setTutorialStepAtLeast('GOAL');
+                    else if (pz < -89.5) this._setTutorialStepAtLeast('OBSTACLES');
+                    else if (pz < -50.5) this._setTutorialStepAtLeast('PLATFORMS');
+                    else if (activeZone || pz < -31) this._setTutorialStepAtLeast('ZONES');
+                    else if (pz < -28.2) this._setTutorialStepAtLeast('CAMERA');
+                    else if (pz < -15) this._setTutorialStepAtLeast('GRAVITY');
                 }
 
                 // Boundary check — never fall or drift forward endlessly

@@ -45,6 +45,7 @@ export class LevelManager {
         this.puzzleStatus = null;
         this.switches = [];
         this.cubes = [];
+        this._tutorialLabels = [];
         this.bounds = null;
         this.routeTargets = [];
         this.routeIndex = 0;
@@ -86,6 +87,10 @@ export class LevelManager {
         // Gravity shift cubes & physics cubes intentionally removed for clean manual 6-axis play
         this.switches = [];
         this.cubes = [];
+
+        if (Array.isArray(config.labels) && config.labels.length > 0) {
+            this._buildHoloLabels(config.labels);
+        }
 
         this.routeTargets = (config.route || []).map((p) => new THREE.Vector3(...p));
         if (this.routeTargets.length === 0 && config.goal) {
@@ -508,10 +513,74 @@ export class LevelManager {
         this.puzzleStatus = null;
         for (const sw of this.switches) sw.dispose();
         for (const cube of this.cubes) cube.dispose();
+        for (const lbl of this._tutorialLabels) {
+            this.scene.remove(lbl);
+            if (lbl.material?.map) lbl.material.map.dispose();
+            if (lbl.material) lbl.material.dispose();
+        }
+        this._tutorialLabels.length = 0;
         this.switches.length = 0;
         this.cubes.length = 0;
         this.bounds = null;
         this.routeTargets.length = 0;
         this.routeIndex = 0;
+    }
+
+    _buildHoloLabels(labels) {
+        if (typeof document === 'undefined') return;
+        for (const entry of labels) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) continue;
+            const accent = entry.color || '#38bdf8';
+
+            ctx.fillStyle = 'rgba(6, 13, 28, 0.88)';
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 6;
+            const pad = 10;
+            const r = 22;
+            ctx.beginPath();
+            ctx.moveTo(pad + r, pad);
+            ctx.lineTo(512 - pad - r, pad);
+            ctx.quadraticCurveTo(512 - pad, pad, 512 - pad, pad + r);
+            ctx.lineTo(512 - pad, 128 - pad - r);
+            ctx.quadraticCurveTo(512 - pad, 128 - pad, 512 - pad - r, 128 - pad);
+            ctx.lineTo(pad + r, 128 - pad);
+            ctx.quadraticCurveTo(pad, 128 - pad, pad, 128 - pad - r);
+            ctx.lineTo(pad, pad + r);
+            ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = accent;
+            ctx.font = '800 34px system-ui, -apple-system, Segoe UI, sans-serif';
+            ctx.fillText(String(entry.title || ''), 256, entry.subtitle ? 48 : 64, 464);
+
+            if (entry.subtitle) {
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = '600 22px system-ui, -apple-system, Segoe UI, sans-serif';
+                ctx.fillText(String(entry.subtitle), 256, 86, 464);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            const mat = new THREE.SpriteMaterial({
+                map: tex,
+                transparent: true,
+                opacity: 0.94,
+                depthWrite: false,
+            });
+            const sprite = new THREE.Sprite(mat);
+            const [lx, ly, lz] = entry.pos || [0, 3.5, 0];
+            sprite.position.set(lx, ly, lz);
+            sprite.scale.set(2.55, 0.64, 1);
+            this.scene.add(sprite);
+            this._tutorialLabels.push(sprite);
+        }
     }
 }
