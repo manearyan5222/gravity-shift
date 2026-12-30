@@ -31,7 +31,8 @@ This document summarizes everything built, changed, verified, and pending so Cod
 | `96f58fa` | Embedded all 440 Devanagari prompts inside `notebooks/generate_svara_voices.ipynb` (80.4 KB self-contained) and added `scripts/finish_svara_upgrade.ps1` |
 | `7bb5081` | Moved dev keystore password in `android/build_apk.ps1` to `$env:GS_KEYSTORE_PASS` and flipped repo public |
 | `78e025d` | Player-feedback upgrade + 440 native Indian voice clips |
-| *(latest)* | **Removed all voice recordings (text-only popup messages, default OFF):** deleted `assets/voice/` (`989` MP3s, `17.25 MB`), stripped dead `file:` MP3 refs from `DialogueBank.js` & `MarnglishBank.js` (keeping all `220 HI + 220 MR` messages), replaced `VoiceManager.js` with text-only popup manager (`gs_popup_msgs`, default `'OFF'`), replaced `Character Voice` slider with **`Popup Messages`** (`Off (Default)` / `On (Character Popups)`) and relabeled `Voice Language` → **`Message Language`** in Settings, bumped service worker cache to `gravity-shift-shell-v3`, and rebuilt `gravity-shift-web-itchio.zip`. |
+| `fac331c` | Removed all voice recordings; text-only popup messages (default OFF) with Settings toggle |
+| *(latest)* | **Public web portal + Mini-Character Speech Bubble + itch.io removal + Multiplayer UI cleanup:** removed `gravity-shift-web-itchio.zip`, `playstore_assets/itch_cover_630x500.png`, and all itch.io references; removed Multiplayer button from Mode Select (balanced 3-mode grid; `backend/` & `src/multiplayer/` kept archived for future hosted update); added `src/ui/MiniCharacterBubble.js` (customized SVG mini-astronaut matching archetype/suit/visor/trim/name with 12 animated emotions, talking pulse, speech bubble tail & tap-to-wave); added `Fullscreen` button + Open Graph tags + `.nojekyll` for GitHub Pages (`https://manearyan5222.github.io/gravity-shift/`). |
 
 ---
 

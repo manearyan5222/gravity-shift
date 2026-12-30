@@ -11,7 +11,6 @@ Current Release Target: **Android 16 (API 36)** (`android/AndroidManifest.releas
 | --- | --- | --- |
 | `playstore_assets/icon_512.png` | `512 × 512 px` | Google Play App Icon |
 | `playstore_assets/feature_graphic_1024x500.png` | `1024 × 500 px` | Google Play Feature Graphic |
-| `playstore_assets/itch_cover_630x500.png` | `630 × 500 px` | itch.io Cover Image |
 | `playstore_assets/screenshot_1_menu.png` | `1280 × 720 px` | Landscape / Desktop Screenshot |
 | `playstore_assets/screenshot_2_level1.png` | `1280 × 720 px` | Landscape Gameplay Screenshot |
 | `playstore_assets/screenshot_3_gravity_up.png` | `1280 × 720 px` | Gravity Shift Up Screenshot |
@@ -59,11 +58,11 @@ Because Gravity Shift supports **optional online accounts & multiplayer**, decla
 
 ---
 
-## 4. Instant Web / itch.io Hosting (Free — Zero Review Wait!)
-1. **Static Web / itch.io / Netlify Drop:**
-   - Upload `gravity-shift-web-itchio.zip` to [itch.io](https://itch.io) as an **HTML** game (check *"This file will be played in the browser"*, enable Mobile friendly + Fullscreen button), **OR** drag-and-drop the extracted ZIP onto [Netlify Drop](https://app.netlify.com/drop) for an instant public URL!
-   - Offline solo modes, Field Manual, audio/voice, bots, and PWA "Install App" work immediately.
-2. **Online Multiplayer + Google Sign-In Backend (HTTPS):**
+## 4. Instant Web Hosting (GitHub Pages — Free, Zero Review Wait!)
+1. **Static Instant-Play Game Site:**
+   - Deployed directly from the public `main` branch via **GitHub Pages** (`https://manearyan5222.github.io/gravity-shift/`).
+   - Solo modes, Training Bay tutorial, Field Manual, customizable mini-character popups, and PWA "Install App" work immediately.
+2. **Optional Future Online Multiplayer + Cloud Backend (HTTPS):**
    - Push this folder to GitHub (`.gitignore` `.env`, `data/`, and `*.keystore`!).
    - Deploy via **Render** (uses `render.yaml` automatically) or **Railway** (uses `Dockerfile` / `Procfile`).
    - Set env vars in the dashboard: `APP_ENV=production`, `GOOGLE_CLIENT_ID`, `PUBLIC_APP_URL`, `SUPPORT_EMAIL`, optional `SMTP_*`.

@@ -3990,6 +3990,10 @@ kbd {
     background: linear-gradient(135deg, rgba(14, 116, 144, 0.34), rgba(15, 23, 42, 0.72));
 }
 
+.menu-utility-5 #btn-quit {
+    grid-column: 1 / -1;
+}
+
 .menu-utility-5 #btn-tutorial:hover {
     border-color: rgba(125, 211, 252, 0.85);
 }
@@ -3999,7 +4003,8 @@ kbd {
 }
 
 @media (orientation: landscape) {
-    .menu-hero-panel .menu-utility-5 #btn-tutorial {
+    .menu-hero-panel .menu-utility-5 #btn-tutorial,
+    .menu-hero-panel .menu-utility-5 #btn-quit {
         grid-column: auto;
     }
 }
@@ -4247,5 +4252,330 @@ kbd {
     }
     .touch-grav-pad {
         bottom: max(162px, calc(env(safe-area-inset-bottom) + 154px));
+    }
+}
+
+/* =====================================================================
+   POKI-STYLE 3-MODE GRID & INTERACTIVE MINI-CHARACTER SPEECH BUBBLE
+   ===================================================================== */
+
+.mode-grid.mode-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 780px) {
+    .mode-grid.mode-grid-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Fullscreen utility button accent */
+#btn-fullscreen .util-icon {
+    color: #34d399;
+}
+
+/* Override plain pill style for interactive Mini-Character Speech Bubble */
+.voice-caption.mini-char-bubble {
+    position: fixed;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: max(96px, calc(env(safe-area-inset-bottom) + 84px));
+    top: auto;
+    transform: none;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    max-width: min(90vw, 410px);
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    text-align: left;
+    pointer-events: none;
+    z-index: 46;
+}
+
+.voice-caption.mini-char-bubble.pop-in {
+    animation: miniBubblePop 0.28s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+.mini-char-avatar {
+    appearance: none;
+    pointer-events: auto;
+    cursor: pointer;
+    flex-shrink: 0;
+    width: 74px;
+    height: 82px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--mini-trim, #38bdf8) 28%, transparent), transparent 68%);
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55));
+    transform-origin: 50% 88%;
+    transition: transform 0.14s ease;
+}
+
+.mini-char-avatar:hover {
+    transform: scale(1.07);
+}
+
+.mini-astro-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.mini-arm-wave {
+    transform-origin: 56px 58px;
+}
+
+.mini-head {
+    transform-origin: 36px 52px;
+}
+
+.mini-talk-mouth {
+    transform-origin: 36px 43.5px;
+    animation: miniTalkPulse 0.32s ease-in-out infinite alternate;
+}
+
+.mini-fx-glyph {
+    transform-origin: 58px 18px;
+    animation: miniFxPop 0.9s ease-in-out infinite alternate;
+}
+
+.mini-speech-box {
+    position: relative;
+    padding: 10px 14px 11px;
+    border-radius: 16px 16px 16px 6px;
+    background: rgba(7, 13, 28, 0.9);
+    border: 1.5px solid color-mix(in srgb, var(--mini-trim, #38bdf8) 70%, rgba(255, 255, 255, 0.25));
+    box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.65), 0 0 20px color-mix(in srgb, var(--mini-trim, #38bdf8) 22%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: #f8fafc;
+    max-width: 320px;
+}
+
+/* Comic speech bubble tail pointing toward the mini character's visor */
+.mini-speech-box::before {
+    content: '';
+    position: absolute;
+    left: -9px;
+    bottom: 18px;
+    width: 14px;
+    height: 14px;
+    background: rgba(7, 13, 28, 0.9);
+    border-left: 1.5px solid color-mix(in srgb, var(--mini-trim, #38bdf8) 70%, rgba(255, 255, 255, 0.25));
+    border-bottom: 1.5px solid color-mix(in srgb, var(--mini-trim, #38bdf8) 70%, rgba(255, 255, 255, 0.25));
+    transform: rotate(45deg);
+}
+
+.mini-speech-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.mini-char-name {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mini-trim, #38bdf8);
+}
+
+.mini-char-emotion {
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+}
+
+.mini-char-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.38;
+    font-weight: 600;
+    color: #f8fafc;
+}
+
+/* Emotion-reactive border accents & character motions */
+.mini-char-bubble.emotion-shouting .mini-char-avatar,
+.mini-char-bubble.emotion-angry .mini-char-avatar {
+    animation: miniShake 0.22s linear infinite;
+}
+.mini-char-bubble.emotion-shouting .mini-speech-box,
+.mini-char-bubble.emotion-angry .mini-speech-box {
+    border-color: rgba(248, 113, 113, 0.85);
+}
+
+.mini-char-bubble.emotion-frustrated .mini-char-avatar {
+    animation: miniWobble 0.48s ease-in-out infinite;
+}
+.mini-char-bubble.emotion-frustrated .mini-speech-box {
+    border-color: rgba(251, 146, 60, 0.82);
+}
+
+.mini-char-bubble.emotion-excited .mini-char-avatar,
+.mini-char-bubble.emotion-impressed .mini-char-avatar {
+    animation: miniHop 0.55s ease-in-out infinite;
+}
+.mini-char-bubble.emotion-excited .mini-arm-wave,
+.mini-char-bubble.emotion-impressed .mini-arm-wave {
+    animation: miniWave 0.45s ease-in-out infinite alternate;
+}
+.mini-char-bubble.emotion-excited .mini-speech-box,
+.mini-char-bubble.emotion-impressed .mini-speech-box {
+    border-color: rgba(74, 222, 128, 0.85);
+}
+
+.mini-char-bubble.emotion-laughing .mini-char-avatar {
+    animation: miniLaugh 0.34s ease-in-out infinite;
+}
+.mini-char-bubble.emotion-laughing .mini-speech-box {
+    border-color: rgba(250, 204, 21, 0.85);
+}
+
+.mini-char-bubble.emotion-disappointed .mini-char-avatar,
+.mini-char-bubble.emotion-exhausted .mini-char-avatar {
+    animation: miniSlump 1.6s ease-in-out infinite;
+}
+.mini-char-bubble.emotion-disappointed .mini-speech-box,
+.mini-char-bubble.emotion-exhausted .mini-speech-box {
+    border-color: rgba(148, 163, 184, 0.65);
+}
+
+.mini-char-bubble.emotion-surprised .mini-char-avatar {
+    animation: miniStartle 0.42s ease-out 1, miniFloat 2.0s ease-in-out 0.42s infinite;
+}
+.mini-char-bubble.emotion-confused .mini-head,
+.mini-char-bubble.emotion-curious .mini-head {
+    animation: miniTilt 1.2s ease-in-out infinite alternate;
+}
+.mini-char-bubble.emotion-sarcastic .mini-char-avatar,
+.mini-char-bubble.emotion-bored .mini-char-avatar {
+    animation: miniSway 2.1s ease-in-out infinite;
+}
+.mini-char-bubble.emotion-whispering .mini-char-avatar,
+.mini-char-bubble.emotion-direct .mini-char-avatar {
+    animation: miniWhisper 1.4s ease-in-out infinite;
+}
+
+.mini-char-avatar.wave-poke {
+    animation: miniHop 0.32s ease-in-out 2 !important;
+}
+.mini-char-avatar.wave-poke .mini-arm-wave {
+    animation: miniWave 0.2s ease-in-out 4 alternate !important;
+}
+
+@keyframes miniBubblePop {
+    0% { opacity: 0; transform: translateX(-18px) scale(0.86); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes miniShake {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    25% { transform: translate(-2.5px, -1px) rotate(-3deg); }
+    75% { transform: translate(2.5px, 1px) rotate(3deg); }
+}
+@keyframes miniWobble {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+}
+@keyframes miniHop {
+    0%, 100% { transform: translateY(0) scaleY(1); }
+    45% { transform: translateY(-9px) scaleY(1.04); }
+}
+@keyframes miniLaugh {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-5px) rotate(3deg); }
+}
+@keyframes miniSlump {
+    0%, 100% { transform: translateY(2px) rotate(-3deg); }
+    50% { transform: translateY(6px) rotate(-6deg); }
+}
+@keyframes miniStartle {
+    0% { transform: translateY(0) scale(1); }
+    35% { transform: translateY(-11px) scale(1.08); }
+    100% { transform: translateY(0) scale(1); }
+}
+@keyframes miniTilt {
+    0% { transform: rotate(-8deg); }
+    100% { transform: rotate(7deg); }
+}
+@keyframes miniSway {
+    0%, 100% { transform: rotate(-2deg) translateY(0); }
+    50% { transform: rotate(2deg) translateY(-3px); }
+}
+@keyframes miniFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+@keyframes miniWhisper {
+    0%, 100% { transform: translateX(0) rotate(2deg); }
+    50% { transform: translateX(4px) rotate(4deg); }
+}
+@keyframes miniWave {
+    0% { transform: rotate(-18deg); }
+    100% { transform: rotate(-52deg); }
+}
+@keyframes miniTalkPulse {
+    0% { transform: scaleY(0.65); }
+    100% { transform: scaleY(1.18); }
+}
+@keyframes miniFxPop {
+    0% { transform: translateY(0) scale(0.92); opacity: 0.8; }
+    100% { transform: translateY(-3px) scale(1.12); opacity: 1; }
+}
+
+/* Mobile landscape & portrait safe placement (zero overlap with joystick/pad/HUD) */
+@media (max-height: 460px) {
+    .voice-caption.mini-char-bubble {
+        top: max(96px, calc(env(safe-area-inset-top) + 90px));
+        bottom: auto;
+        left: max(12px, env(safe-area-inset-left));
+        max-width: min(56vw, 330px);
+        gap: 7px;
+    }
+    .mini-char-avatar {
+        width: 56px;
+        height: 62px;
+    }
+    .mini-speech-box {
+        padding: 7px 10px 8px;
+        max-width: 240px;
+    }
+    .mini-char-text {
+        font-size: 11px;
+        line-height: 1.3;
+    }
+}
+
+@media (orientation: portrait), (max-width: 600px) {
+    .voice-caption.mini-char-bubble {
+        top: max(168px, calc(env(safe-area-inset-top) + 160px));
+        bottom: auto;
+        left: 10px;
+        right: 10px;
+        max-width: none;
+        gap: 8px;
+    }
+    .mini-char-avatar {
+        width: 60px;
+        height: 66px;
+    }
+    .mini-speech-box {
+        flex: 1;
+        max-width: none;
+        padding: 8px 11px 9px;
+    }
+    .mini-char-text {
+        font-size: 12px;
+        line-height: 1.32;
     }
 }

@@ -21,8 +21,6 @@ export class MultiplayerClient {
         return !(
             window.location.protocol === 'file:'
             || host === 'gravityshift.local'
-            || host.endsWith('.itch.zone')
-            || host.endsWith('.itch.io')
             || host.endsWith('.github.io')
             || host.endsWith('.netlify.app')
             || host.endsWith('.pages.dev')

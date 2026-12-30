@@ -36,8 +36,6 @@ export class PhoneControllerHost {
         if (
             window.location.protocol === 'file:'
             || host === 'gravityshift.local'
-            || host.endsWith('.itch.zone')
-            || host.endsWith('.itch.io')
             || host.endsWith('.github.io')
             || host.endsWith('.netlify.app')
             || host.endsWith('.pages.dev')
@@ -56,7 +54,7 @@ export class PhoneControllerHost {
         this.closeSession();
         if (!this._hasServerEndpoint()) {
             throw new Error(
-                'Phone Controller needs the Gravity Shift server (run "python serve.py" on PC). On APK or itch.io, set your PC URL (http://<LAN-IP>:8080) in Settings.'
+                'Phone Controller needs the Gravity Shift server (run "python serve.py" on PC).'
             );
         }
         let res;

@@ -2101,6 +2101,8 @@ export class GameManager {
         this.tutorialActive = false;
         this.tutorialReturnLevel = null;
         this.ui.updateTutorialCard(null);
+        this.ui.miniBubble?.hide();
+        this.ui.voiceCaptionTimer = 0;
         this.offlineGhostRace = null;
         this.cameraController.focusRightFrac = 0.5;
         if (this.multiplayer.room) {

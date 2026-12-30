@@ -33,11 +33,9 @@ export class AccountClient {
             return false;
         }
         const host = (window.location.hostname || '').toLowerCase();
-        // Static game hosts (itch.io CDN, GitHub Pages, Netlify, etc.) have no /api backend unless user configures one
+        // Static web hosts (GitHub Pages, Netlify, Cloudflare Pages, etc.) have no /api backend unless user configures one
         if (
-            host.endsWith('.itch.zone')
-            || host.endsWith('.itch.io')
-            || host.endsWith('.github.io')
+            host.endsWith('.github.io')
             || host.endsWith('.netlify.app')
             || host.endsWith('.pages.dev')
             || window.location.protocol === 'file:'

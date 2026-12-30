@@ -11,13 +11,12 @@ Local project folder:
 C:\Users\91809\.gemini\antigravity\scratch\gravity-shift
 
 Ready-made files already prepared inside that folder:
-- Playable web/itch.io bundle: gravity-shift-web-itchio.zip
+- Live web portal: https://manearyan5222.github.io/gravity-shift/
 - Testable sideload APK: gravity-shift.apk
 - Full project handoff ZIP: gravity-shift-handoff.zip
-- Store & cover graphics: playstore_assets/
+- Store graphics: playstore_assets/
   - icon_512.png (512x512)
   - feature_graphic_1024x500.png (1024x500)
-  - itch_cover_630x500.png (630x500)
   - screenshot_1_menu.png, screenshot_2_level1.png, screenshot_3_gravity_up.png, screenshot_4_manual.png, screenshot_5_mobile_portrait.png
 - Cloud backend deploy configs: Dockerfile, render.yaml, Procfile, requirements.txt
 - Play Store release manifest & script: android/AndroidManifest.release.xml (API 36, HTTPS-only), android/playstore_release.ps1
@@ -29,19 +28,9 @@ IMPORTANT SAFETY RULES:
 
 Please walk through these 5 phases in order:
 
-PHASE 1 — INSTANT PUBLIC PLAYABLE LINK (itch.io)
-1. Go to https://itch.io and create/open a new game project (pause if login/CAPTCHA is required).
-2. Fill in:
-   - Title: Gravity Shift
-   - Project type: HTML ("This file will be played in the browser")
-   - Kind of project: Game
-   - Genre: Action / Platformer
-   - Short tagline: 6-axis 3D gravity platformer with Hunter & Helper bots, puzzles & ghost duels.
-   - Description: copy from PLAY_STORE_RELEASE_GUIDE.md
-3. Upload `gravity-shift-web-itchio.zip`.
-4. Enable "Fullscreen button" and "Mobile friendly" (supports both portrait & landscape).
-5. Upload `playstore_assets/itch_cover_630x500.png` as the Cover Image and `screenshot_1_menu.png` .. `screenshot_5_mobile_portrait.png` as screenshots.
-6. Set visibility to Public (free) and give me the live itch.io URL!
+PHASE 1 — VERIFY PUBLIC INSTANT-PLAY WEBSITE (GitHub Pages)
+1. Confirm `https://manearyan5222.github.io/gravity-shift/` loads cleanly on desktop and mobile.
+2. Optional portal submissions later: Poki / CrazyGames developer portals (requires their review & SDK integration).
 
 PHASE 2 — DEPLOY ONLINE MULTIPLAYER BACKEND WITH HTTPS (Render)
 1. Create a GitHub repository (private or public) named `gravity-shift` and upload the project EXCEPT `.env`, `data/`, `*.keystore`, `*.jks`, `*.idsig`, `android/build/`, `android/assets/www/`.

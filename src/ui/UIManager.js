@@ -1,4 +1,5 @@
 import { GRAVITY_DIRECTIONS } from '../core/GravityController.js';
+import { MiniCharacterBubble } from './MiniCharacterBubble.js';
 
 const GRAVITY_ARROWS = {
     DOWN: '↓',
@@ -163,6 +164,7 @@ export class UIManager {
 
         this.bannerTimer = 0;
         this.voiceCaptionTimer = 0;
+        this.miniBubble = new MiniCharacterBubble(this.el.hudVoiceCaption);
         this._bindEvents();
     }
 
@@ -183,13 +185,13 @@ export class UIManager {
         this.el.btnMenuLogout?.addEventListener('click', () => this.handlers.onLogout());
         this.el.btnAuthContinue?.addEventListener('click', () => this.handlers.onAuthContinue());
         document.getElementById('btn-customize').addEventListener('click', () => this.handlers.onOpenCustomize());
+        document.getElementById('btn-fullscreen')?.addEventListener('click', () => this.toggleFullscreen());
         document.getElementById('btn-settings').addEventListener('click', () => this.handlers.onOpenSettings());
         document.getElementById('btn-quit').addEventListener('click', () => this.handlers.onQuit());
 
         document.getElementById('btn-mode-campaign')?.addEventListener('click', () => this.handlers.onOpenLevels());
         document.getElementById('btn-mode-infinity')?.addEventListener('click', () => this.handlers.onPlayInfinity());
         document.getElementById('btn-mode-puzzle')?.addEventListener('click', () => this.handlers.onOpenPuzzles());
-        document.getElementById('btn-mode-multiplayer')?.addEventListener('click', () => this.handlers.onOpenMultiplayer());
         document.getElementById('btn-modes-back')?.addEventListener('click', () => this.showScreen('mainMenu'));
 
         document.getElementById('btn-levels-back').addEventListener('click', () => this.showScreen('modeSelect'));
@@ -424,6 +426,7 @@ export class UIManager {
         if (this.el.customName) this.el.customName.value = cfg.name || 'Aryan';
         if (this.el.customVisor) this.el.customVisor.value = cfg.visorFinish || 'CYAN_CHROME';
         if (this.el.hudExplorer) this.el.hudExplorer.textContent = (cfg.name || 'Aryan').toUpperCase();
+        this.miniBubble?.setCustomization(cfg);
         this._markActiveArchetype(cfg.characterId || 'SPRINTER');
         this._markActiveSwatch(this.el.customSuitSwatches, cfg.suitColor);
         this._markActiveSwatch(this.el.customTrimSwatches, cfg.trimColor);
@@ -467,9 +470,21 @@ export class UIManager {
         if (this.el.popupMsgsSelect) {
             this.el.popupMsgsSelect.value = enabled ? 'ON' : 'OFF';
         }
-        if (!enabled && this.el.hudVoiceCaption) {
-            this.el.hudVoiceCaption.classList.add('hidden');
+        if (!enabled) {
+            this.miniBubble?.hide();
             this.voiceCaptionTimer = 0;
+        }
+    }
+
+    toggleFullscreen() {
+        try {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        } catch {
+            // Ignore unsupported fullscreen API
         }
     }
 
@@ -1026,13 +1041,11 @@ export class UIManager {
     showVoiceCaption(text, tone = 'SARCASTIC', duration = 2.8) {
         if (!this.el.hudVoiceCaption || !text) return;
         if (this.el.hudTutorialCard && !this.el.hudTutorialCard.classList.contains('hidden')) {
-            this.el.hudVoiceCaption.classList.add('hidden');
+            this.miniBubble?.hide();
             return;
         }
-        const safeTone = String(tone || 'sarcastic').toLowerCase().replace(/[^a-z_]/g, '');
-        this.el.hudVoiceCaption.className = `voice-caption tone-${safeTone}`;
-        this.el.hudVoiceCaption.textContent = `🤖 "${text}"`;
-        this.voiceCaptionTimer = Math.max(1.8, duration);
+        this.miniBubble?.show(text, tone, duration);
+        this.voiceCaptionTimer = Math.max(2.0, duration);
     }
 
     updateTimers(dt) {
@@ -1044,8 +1057,9 @@ export class UIManager {
         }
         if (this.voiceCaptionTimer > 0) {
             this.voiceCaptionTimer -= dt;
-            if (this.voiceCaptionTimer <= 0 && this.el.hudVoiceCaption) {
-                this.el.hudVoiceCaption.classList.add('hidden');
+            this.miniBubble?.update(dt);
+            if (this.voiceCaptionTimer <= 0) {
+                this.miniBubble?.hide();
             }
         }
     }

@@ -14,7 +14,7 @@ Read [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the full commit history, file map,
   ```powershell
   powershell -ExecutionPolicy Bypass -File scripts/finish_svara_upgrade.ps1 -ZipPath "<path\to\voices.zip>"
   ```
-  (Or rebuild individually: `scripts/install_svara_voices.py`, zip `['index.html','manifest.webmanifest','service-worker.js','assets','src','styles','vendor']` → `gravity-shift-web-itchio.zip`, then set `$env:GS_KEYSTORE_PASS` and run `powershell -ExecutionPolicy Bypass -File android/build_apk.ps1` → `gravity-shift.apk`.)
+  (Or rebuild individually: `scripts/install_svara_voices.py`, zip `['index.html','manifest.webmanifest','service-worker.js','.nojekyll','assets','src','styles','vendor']` → `gravity-shift-web.zip`, then set `$env:GS_KEYSTORE_PASS` and run `powershell -ExecutionPolicy Bypass -File android/build_apk.ps1` → `gravity-shift.apk`.)
 - **Existing tests:** `tests/play_all_tests.py`, `tests/verify_handoff.py`. Use `socketserver.ThreadingTCPServer` (single-threaded stalls parallel ES modules) and `;` instead of `&&` in PowerShell.
 
 ## Current State & Next Pending Task (Voice Overhaul)
@@ -23,7 +23,10 @@ Read [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the full commit history, file map,
 - **Voice recordings removed (2026-12-29):** Deleted all MP3s in `assets/voice/` (`989` files, `17.25 MB`) and removed browser TTS / `speechSynthesis` fallback. All **220 Hindi (`HI-001`–`HI-220`)** and **220 Marathi (`MR-001`–`MR-220`)** text messages remain intact in `DialogueBank.js` / `MarnglishBank.js` (`file:` MP3 refs stripped) and `docs/voice_overhaul/`.
 - **Popup Messages default to `OFF`:** `VoiceManager.js` is now a text-only popup message manager controlled by `gs_popup_msgs` (`'OFF'` by default) via the **`Popup Messages`** selector (`#setting-popup-msgs`) in Settings, paired with **`Message Language`** (`#setting-dialogue-lang`: `Hindi` / `Marathi`). Music and SFX continue working normally.
 - **Player-feedback upgrade (2026-12-26):** zero-alloc `Collision.js` (broad-phase reject + exact endcaps), `ParticleSystem.js` (true object pool), `CameraController.js`, `PlayerController.js` (coyote `0.15s`, jump buffer `0.16s`, variable jump cut, apex hang, reversal boost, contact shadow), `PostProcessor.js` (skip HDR passes on `MEDIUM`), `SpaceEnvironment.js` (dynamic shadow scaling), `AUTO` adaptive quality, playable `Training Bay` tutorial (`src/levels/TutorialLevel.js`, skippable + replayable from Main Menu `#btn-tutorial`), touch control feedback (`.pressed`/`.sprinting`/`.tap-flash` + 2-line Gravity Pad).
-- `gravity-shift-web-itchio.zip` is rebuilt after removing voice MP3s (much smaller bundle!). `gravity-shift.apk` is **stale** until rebuilt with `$env:GS_KEYSTORE_PASS` set.
+- **Live web portal (2026-12-30):** Hosted directly via GitHub Pages (`https://manearyan5222.github.io/gravity-shift/`) with `.nojekyll`, Open Graph tags, and toolbar **`Fullscreen`** button. All itch.io files/references removed.
+- **Multiplayer hidden from live UI (2026-12-30):** Removed `#btn-mode-multiplayer` from Mode Select (now a clean 3-card grid: Campaign / Infinity / Gravity Shift Puzzles) and hid raw `#setting-server-row` so players never hit dead online-room buttons on the static site. `backend/` & `src/multiplayer/` remain archived in the repo for a future hosted update.
+- **Interactive Mini-Character Speech Bubble (`src/ui/MiniCharacterBubble.js`):** Text popups (default `OFF` in Settings) now render as a customized SVG mini-astronaut reflecting the player's actual archetype (`SPRINTER`/`ACROBAT`/`TITAN`), suit color, trim color, visor finish, and name, with 12 animated emotion expressions, speech bubble tail, talking mouth pulse, and playful tap-to-wave.
+- `gravity-shift.apk` is **stale** until rebuilt with `$env:GS_KEYSTORE_PASS` set.
 - **What the user plans to send next:** **their own voice recording(s)** covering the Hindi & Marathi dialogue packs in one (or more) voice messages (`.ogg`/`.opus`/`.m4a`/`.mp3`/`.wav`, ~2s pause between lines).
   - **Rules explicitly set by the user:**
     1. **Skipped lines = intentionally omitted** (only lines actually recorded go into the final game).

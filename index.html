@@ -3,7 +3,12 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>GRAVITY SHIFT — 3D Directional Gravity Platformer</title>
+    <title>GRAVITY SHIFT — Play Free 3D Gravity Platformer Online</title>
+    <meta name="description" content="Play Gravity Shift free in your browser — bend gravity 6 ways across 10 orbital sectors, Infinity Run, and 3-second morphing puzzles. No download required." />
+    <meta property="og:title" content="GRAVITY SHIFT — 3D Orbital Gravity Platformer" />
+    <meta property="og:description" content="Instant-play 3D platformer by Aryan Mane. Master 6-axis gravity, Hunter & Helper bots, and 10 handcrafted sectors on desktop or mobile." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="./playstore_assets/feature_graphic_1024x500.png" />
     <link rel="icon" type="image/png" href="./assets/icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#0f172a" />
@@ -13,6 +18,16 @@
 <body>
     <canvas id="game-canvas"></canvas>
     <div id="death-flash" class="death-flash"></div>
+    <div id="hud-voice-caption" class="voice-caption mini-char-bubble hidden" role="status" aria-live="polite">
+        <button id="mini-char-avatar" class="mini-char-avatar" type="button" title="Tap your mini explorer!"></button>
+        <div class="mini-speech-box">
+            <div class="mini-speech-head">
+                <span id="mini-char-name" class="mini-char-name">Aryan</span>
+                <span id="mini-char-emotion" class="mini-char-emotion">SARCASTIC</span>
+            </div>
+            <p id="mini-char-text" class="mini-char-text"></p>
+        </div>
+    </div>
 
     <!-- MAIN MENU -->
     <div id="screen-main-menu" class="overlay-screen menu-hero-screen">
@@ -186,7 +201,7 @@
             <div class="hero-showcase-strip">
                 <div class="showcase-pill"><span class="pulse-dot" style="--pc:#38bdf8"></span> 6-Axis Gravity</div>
                 <div class="showcase-pill"><span class="pulse-dot" style="--pc:#fbbf24"></span> 1-Life Infinity</div>
-                <div class="showcase-pill"><span class="pulse-dot" style="--pc:#c084fc"></span> Ghost Duels</div>
+                <div class="showcase-pill"><span class="pulse-dot" style="--pc:#c084fc"></span> 3s Puzzles</div>
             </div>
         </div>
 
@@ -203,11 +218,11 @@
             <div class="account-bar">
                 <button id="menu-account-chip" class="account-chip" type="button" title="Open Account & Profile">
                     <span class="account-dot"></span>
-                    <span id="menu-account-text">Guest Pilot • Sign In to Save &amp; Race</span>
+                    <span id="menu-account-text">Guest Pilot • Sign In to Save Progress</span>
                 </button>
                 <button id="btn-menu-logout" class="btn btn-ghost btn-chip-logout hidden" type="button" title="Log Out">Log Out</button>
             </div>
-            <p class="subtitle">Bend gravity six ways across floating orbital temples, endless 1-life runs, and live ghost duels.</p>
+            <p class="subtitle">Bend gravity six ways across floating orbital temples, endless 1-life runs, and 3-second morphing puzzles.</p>
 
             <div class="menu-buttons">
                 <button id="btn-play" class="btn btn-primary btn-hero-cta">
@@ -215,7 +230,7 @@
                     <svg class="cta-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 4.8v14.4c0 1 1.1 1.6 2 1.1l12-7.2c.8-.5.8-1.7 0-2.2l-12-7.2c-.9-.5-2 .1-2 1.1z"/></svg>
                     <span class="cta-copy">
                         <strong>Play Now</strong>
-                        <small>Campaign • Infinity • Puzzles • Online Race</small>
+                        <small>Campaign • Infinity • Puzzles</small>
                     </span>
                 </button>
 
@@ -259,6 +274,10 @@
                         <svg class="util-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
                         <span class="util-copy"><strong>Settings</strong><small>Audio &amp; Controls</small></span>
                     </button>
+                    <button id="btn-fullscreen" class="btn btn-tile btn-util" type="button" title="Toggle Fullscreen">
+                        <svg class="util-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                        <span class="util-copy"><strong>Fullscreen</strong><small>Expand Game</small></span>
+                    </button>
                     <button id="btn-quit" class="btn btn-tile btn-util btn-ghost">
                         <svg class="util-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                         <span class="util-copy"><strong>Exit</strong><small>Close Session</small></span>
@@ -294,7 +313,7 @@
         <div class="panel wide-panel">
             <div class="eyebrow">MISSION CONTROL</div>
             <h2 class="section-title">Select Game Mode</h2>
-            <div class="mode-grid">
+            <div class="mode-grid mode-grid-3">
                 <button id="btn-mode-campaign" class="mode-card mode-card-campaign" type="button">
                     <div class="mode-badge">10 SECTORS • STORY</div>
                     <div class="mode-title">Ten-Level Campaign</div>
@@ -312,12 +331,6 @@
                     <div class="mode-title">Gravity Shift</div>
                     <div class="mode-desc">Compact deterministic puzzle vaults that reconfigure every 3 seconds. Read ghost previews across all 6 axes.</div>
                     <div id="mode-puzzle-meta" class="mode-meta">4 Arenas • Timed</div>
-                </button>
-                <button id="btn-mode-multiplayer" class="mode-card mode-card-multiplayer" type="button">
-                    <div class="mode-badge" style="color:#c084fc;border-color:rgba(192,132,252,0.45)">2–4 PLAYERS • ONLINE</div>
-                    <div class="mode-title">Multiplayer Race</div>
-                    <div class="mode-desc">Authoritative live orbital race with room codes, matchmaking, live standings, and anti-cheat finish validation.</div>
-                    <div id="mode-multiplayer-meta" class="mode-meta">Real-Time WebSocket</div>
                 </button>
             </div>
             <div class="panel-footer">
@@ -408,7 +421,7 @@
         <div class="panel wide-panel">
             <div class="eyebrow">WIRELESS GAMEPAD • ZERO VIDEO STREAMING</div>
             <h2 class="section-title">Phone-as-Controller</h2>
-            <p class="subtitle">Display runs on PC while your phone acts as a low-latency wireless controller over the same Wi-Fi network. Each player pairs separately in Multiplayer.</p>
+            <p class="subtitle">Display runs on PC while your phone acts as a low-latency wireless controller over the same Wi-Fi network.</p>
 
             <div class="phone-pair-layout">
                 <div class="phone-qr-panel">
@@ -778,7 +791,7 @@
                         <option value="marathi">Marathi</option>
                     </select>
                 </label>
-                <label class="setting-row" id="setting-server-row">
+                <label class="setting-row hidden" id="setting-server-row">
                     <span>Online Server (Optional)</span>
                     <input id="setting-server-url" class="setting-input" type="url" placeholder="Optional for online race" style="width:190px;text-align:left;font-size:12px" />
                 </label>
@@ -889,7 +902,6 @@
         <div id="hud-mp-standings" class="hud-mp-standings hidden"></div>
         <div id="hud-mp-countdown" class="hud-mp-countdown hidden">3</div>
         <div id="hud-status-banner" class="hud-banner hidden"></div>
-        <div id="hud-voice-caption" class="voice-caption hidden" role="status" aria-live="polite"></div>
 
         <!-- NON-BLOCKING BEGINNER TUTORIAL CARD -->
         <div id="hud-tutorial-card" class="tutorial-card hidden" role="dialog" aria-live="polite" aria-label="Beginner Tutorial">
