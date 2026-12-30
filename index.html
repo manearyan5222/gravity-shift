@@ -434,19 +434,21 @@
 
                 <div class="phone-info-panel">
                     <div id="phone-pair-status" class="auth-alert" role="status" aria-live="polite">Waiting for phone connection...</div>
+                    <div class="stat-label">PC PAIRING SERVER URL (OPTIONAL — AUTO WHEN USING SERVE.PY)</div>
+                    <input id="phone-server-url" class="setting-input" type="url" placeholder="http://192.168.x.x:8080" style="width:100%;text-align:left;font-size:12.5px;margin:4px 0 10px" />
                     <div class="stat-label">LAN CONTROLLER URL (SAME WI-FI)</div>
-                    <code id="phone-pair-url" class="phone-url-box">http://127.0.0.1:8080/controller</code>
+                    <code id="phone-pair-url" class="phone-url-box">Run start_phone_controller.bat (or python serve.py) on PC</code>
                     <div class="phone-setup-notes">
-                        <strong>Setup Notes:</strong>
+                        <strong>How to Pair Phone → PC:</strong>
                         <ul>
-                            <li>Bind server to <code>GS_HOST=0.0.0.0</code> in <code>.env</code> so Wi-Fi devices can reach your PC.</li>
-                            <li>Allow inbound TCP on port <code>8080</code> (private Wi-Fi profile only) in Windows Defender Firewall.</li>
-                            <li>QR uses a short-lived 10-minute pairing token only (never passwords or session cookies).</li>
-                            <li>Keyboard &amp; Mouse remain active as fallback at all times.</li>
+                            <li>On your PC, double-click <code>start_phone_controller.bat</code> (or run <code>python serve.py</code>). It opens the game at <code>http://127.0.0.1:8080</code> with a live QR code.</li>
+                            <li>Keep PC and phone on the <strong>same Wi-Fi</strong>, then scan the QR code with your phone camera.</li>
+                            <li>Allow inbound TCP port <code>8080</code> (private Wi-Fi only) in Windows Firewall if the phone times out.</li>
+                            <li>QR uses a short-lived 10-minute token only (never passwords or cookies).</li>
                         </ul>
                     </div>
                     <div class="panel-footer" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
-                        <button id="btn-phone-regenerate" class="btn btn-primary" type="button">Regenerate QR / Code</button>
+                        <button id="btn-phone-regenerate" class="btn btn-primary" type="button">Connect &amp; Generate QR</button>
                         <button id="btn-phone-disconnect" class="btn btn-danger hidden" type="button">Disconnect Phone</button>
                     </div>
                 </div>
@@ -791,7 +793,7 @@
                         <option value="marathi">Marathi</option>
                     </select>
                 </label>
-                <label class="setting-row hidden" id="setting-server-row">
+                <label class="setting-row" id="setting-server-row">
                     <span>Online Server (Optional)</span>
                     <input id="setting-server-url" class="setting-input" type="url" placeholder="Optional for online race" style="width:190px;text-align:left;font-size:12px" />
                 </label>

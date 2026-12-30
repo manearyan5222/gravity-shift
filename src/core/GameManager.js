@@ -268,6 +268,7 @@ export class GameManager {
             onOpenPhoneController: async (returnTo = 'mainMenu') => {
                 this.audio.unlock();
                 this.phonePairReturnTarget = returnTo;
+                this.ui.setPhoneServerUrlInput(this.account.baseUrl || '');
                 this.ui.showScreen('phonePair');
                 if (!this.phoneController.session) {
                     await this._createPhonePairingSession();
@@ -281,7 +282,14 @@ export class GameManager {
                     );
                 }
             },
-            onRegeneratePhonePair: async () => this._createPhonePairingSession(),
+            onRegeneratePhonePair: async () => {
+                const typed = this.ui.getPhoneServerUrlInput();
+                if (typed) {
+                    this.account.setServerUrl(typed);
+                    this.phoneController.setBaseUrl(this.account.baseUrl);
+                }
+                await this._createPhonePairingSession();
+            },
             onDisconnectPhone: () => this.phoneController.disconnectPhone(),
             onClosePhonePair: () => {
                 if (this.phonePairReturnTarget === 'pause') {
@@ -607,15 +615,19 @@ export class GameManager {
         this.lastMouse = { x: 0, y: 0 };
 
         this._bindInputs();
+        this._phoneWasConnected = false;
         this.phoneController = new PhoneControllerHost({
             baseUrl: this.account.baseUrl,
             onStatusChange: ({ phoneConnected, code }) => {
-                this.ui.setPhonePairStatus(
-                    phoneConnected,
-                    phoneConnected
-                        ? `Phone connected to this PC (${code})!`
-                        : `Phone disconnected. Reconnect on phone or scan QR (${code}).`
-                );
+                if (phoneConnected) {
+                    this._phoneWasConnected = true;
+                    this.ui.setPhonePairStatus(true, `Phone connected to this PC (${code})!`);
+                } else if (this._phoneWasConnected) {
+                    this._phoneWasConnected = false;
+                    this.ui.setPhonePairStatus(false, `Phone disconnected. Reconnect on phone or scan QR (${code}).`);
+                } else {
+                    this.ui.setPhonePairStatus(false, `Ready! Scan QR or enter code ${code} on your phone.`);
+                }
             },
             onLook: (dx, dy) => {
                 if (this.state === 'PLAYING') {
@@ -1070,7 +1082,7 @@ export class GameManager {
             const data = await this.phoneController.createPairingSession();
             this.ui.renderPhonePairing(data);
         } catch (err) {
-            this.ui.setPhonePairStatus(false, `Pairing setup failed: ${err.message}`);
+            this.ui.renderPhonePairingError(`Pairing setup failed: ${err.message}`);
         }
     }
 

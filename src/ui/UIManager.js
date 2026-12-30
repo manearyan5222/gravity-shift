@@ -87,6 +87,7 @@ export class UIManager {
             authVerifyBox: document.getElementById('auth-verify-box'),
             btnAuthContinue: document.getElementById('btn-auth-continue'),
             phoneQrBox: document.getElementById('phone-qr-box'),
+            phoneServerUrlInput: document.getElementById('phone-server-url'),
             phonePairCode: document.getElementById('phone-pair-code'),
             phonePairUrl: document.getElementById('phone-pair-url'),
             phonePairStatus: document.getElementById('phone-pair-status'),
@@ -1103,6 +1104,30 @@ export class UIManager {
                 ? 'Loopback host detected — connect on same Wi-Fi using your PC LAN IP.'
                 : `Ready! Scan QR or enter code ${data?.code || ''} on your phone.`
         );
+    }
+
+    renderPhonePairingError(message) {
+        if (this.el.phoneQrBox) {
+            this.el.phoneQrBox.textContent = '';
+            const span = document.createElement('span');
+            span.style.cssText = 'color:#cbd5e1;font-size:12px;line-height:1.45;padding:14px;display:block;text-align:center';
+            span.textContent = 'Server required for QR pairing. Start start_phone_controller.bat (or python serve.py) on your PC and open http://127.0.0.1:8080.';
+            this.el.phoneQrBox.appendChild(span);
+        }
+        if (this.el.phonePairCode) {
+            this.el.phonePairCode.textContent = '------';
+        }
+        this.setPhonePairStatus(false, message);
+    }
+
+    setPhoneServerUrlInput(url) {
+        if (this.el.phoneServerUrlInput) {
+            this.el.phoneServerUrlInput.value = String(url || '');
+        }
+    }
+
+    getPhoneServerUrlInput() {
+        return String(this.el.phoneServerUrlInput?.value || '').trim();
     }
 
     setPhonePairStatus(phoneConnected, message) {
