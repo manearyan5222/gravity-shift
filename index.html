@@ -425,10 +425,11 @@
 
             <div class="phone-pair-layout">
                 <div class="phone-qr-panel">
+                    <div class="stat-label" style="margin-bottom:6px;color:#38bdf8">OPTION 1 • SCAN QR WITH PHONE</div>
                     <div id="phone-qr-box" class="phone-qr-box">
                         <span style="color:#94a3b8;font-size:12px">Generating pairing QR...</span>
                     </div>
-                    <div class="stat-label" style="margin-top:8px">MANUAL PAIRING CODE</div>
+                    <div class="stat-label" style="margin-top:10px;color:#facc15">OPTION 2 • MANUAL PAIRING CODE</div>
                     <div id="phone-pair-code" class="phone-pair-code">------</div>
                 </div>
 
@@ -732,6 +733,17 @@
                         <option value="AMETHYST_PRISM">Amethyst Prism</option>
                     </select>
                 </label>
+                <label class="setting-row">
+                    <span>Visor Face</span>
+                    <select id="custom-face" class="setting-select">
+                        <option value="CLASSIC_BOT">Classic Bot</option>
+                        <option value="HAPPY">Cheerful (^ ^)</option>
+                        <option value="FIERCE">Fierce (&gt;_&lt;)</option>
+                        <option value="COOL_SHADES">Cyber Shades</option>
+                        <option value="KAWAII">Cute Bot (o w o)</option>
+                        <option value="PIXEL_RETRO">Retro 8-Bit</option>
+                    </select>
+                </label>
                 <div class="setting-row">
                     <span>Trim Color</span>
                     <div id="custom-trim-swatches" class="swatch-row">
@@ -782,8 +794,8 @@
                 <label class="setting-row">
                     <span>Popup Messages</span>
                     <select id="setting-popup-msgs" class="setting-select">
-                        <option value="OFF">Off (Default)</option>
-                        <option value="ON">On (Character Popups)</option>
+                        <option value="ON" selected>On (Default — Character Popups)</option>
+                        <option value="OFF">Off</option>
                     </select>
                 </label>
                 <label class="setting-row">

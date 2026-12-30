@@ -32,7 +32,9 @@ This document summarizes everything built, changed, verified, and pending so Cod
 | `7bb5081` | Moved dev keystore password in `android/build_apk.ps1` to `$env:GS_KEYSTORE_PASS` and flipped repo public |
 | `78e025d` | Player-feedback upgrade + 440 native Indian voice clips |
 | `fac331c` | Removed all voice recordings; text-only popup messages (default OFF) with Settings toggle |
-| *(latest)* | **Public web portal + Mini-Character Speech Bubble + itch.io removal + Multiplayer UI cleanup:** removed `gravity-shift-web-itchio.zip`, `playstore_assets/itch_cover_630x500.png`, and all itch.io references; removed Multiplayer button from Mode Select (balanced 3-mode grid; `backend/` & `src/multiplayer/` kept archived for future hosted update); added `src/ui/MiniCharacterBubble.js` (customized SVG mini-astronaut matching archetype/suit/visor/trim/name with 12 animated emotions, talking pulse, speech bubble tail & tap-to-wave); added `Fullscreen` button + Open Graph tags + `.nojekyll` for GitHub Pages (`https://manearyan5222.github.io/gravity-shift/`). |
+| `fd414c1` | Public web portal (GitHub Pages `.nojekyll`, Open Graph, `Fullscreen`), itch.io removal, 3-card Mode Select, `MiniCharacterBubble.js` |
+| `1d302f8` | Phone-as-Controller QR pairing UX fix (`start_phone_controller.bat`, `#phone-server-url`, `renderPhonePairingError`, `GS_HOST=0.0.0.0`) |
+| *(latest)* | **Avatar popups ON + longer + preemption + 3D customizable visor faces + matching mini-bot + phone QR/manual tabs:** `VoiceManager.js` defaults `ON` (`gs_popup_default_on_v2`), `5.5–9.5s` display, immediate preemption (`DialogueManager.js` removes `isSpeaking` gate); `PlayerController.js` adds 6 `FACE_STYLES` on curved visor decal and fixes front-facing visor dome (`rotation.x = -Math.PI * 0.5`); `GameManager.js` opens Customize bay front-facing (`yaw = Math.PI - 0.30`); `MiniCharacterBubble.js` mirrors 3D astronaut silhouette & selected face; `/controller` adds separate `Scan QR Code` (live camera + photo upload `POST /api/controller/decode-qr` with OpenCV quiet-zone retry) and `Enter Code` tabs. |
 
 ---
 

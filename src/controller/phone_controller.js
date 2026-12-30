@@ -13,6 +13,15 @@ const el = {
     btnSettings: document.getElementById('btn-toggle-settings'),
     drawer: document.getElementById('ctrl-settings-drawer'),
     pairCard: document.getElementById('pair-entry-card'),
+    tabQrScan: document.getElementById('tab-qr-scan'),
+    tabManualCode: document.getElementById('tab-manual-code'),
+    panelQrScan: document.getElementById('panel-qr-scan'),
+    panelManualCode: document.getElementById('panel-manual-code'),
+    qrVideoWrap: document.getElementById('qr-video-wrap'),
+    qrVideo: document.getElementById('qr-video'),
+    btnStartQrCam: document.getElementById('btn-start-qr-cam'),
+    btnStopQrCam: document.getElementById('btn-stop-qr-cam'),
+    inputQrFile: document.getElementById('input-qr-file'),
     formManual: document.getElementById('form-manual-pair'),
     inputCode: document.getElementById('input-pair-code'),
     pairError: document.getElementById('pair-error'),
@@ -144,6 +153,7 @@ function sendAxesThrottled(force = false) {
 
 function connectWs() {
     if (!code || !pairingToken) return;
+    stopQrCamera();
     manualDisconnect = false;
     clearTimeout(reconnectTimer);
     if (ws && ws.readyState < 2) ws.close();
@@ -196,6 +206,132 @@ function connectWs() {
         reconnectTimer = setTimeout(connectWs, delayMs);
     };
 }
+
+let qrStream = null;
+let qrScanTimer = null;
+
+function stopQrCamera() {
+    if (qrScanTimer) {
+        clearInterval(qrScanTimer);
+        qrScanTimer = null;
+    }
+    if (qrStream) {
+        qrStream.getTracks().forEach((t) => t.stop());
+        qrStream = null;
+    }
+    if (el.qrVideo) el.qrVideo.srcObject = null;
+    el.qrVideoWrap?.classList.add('hidden');
+    el.btnStopQrCam?.classList.add('hidden');
+    el.btnStartQrCam?.classList.remove('hidden');
+}
+
+function setPairTab(mode) {
+    const isQr = mode === 'qr';
+    el.tabQrScan?.classList.toggle('active', isQr);
+    el.tabManualCode?.classList.toggle('active', !isQr);
+    el.tabQrScan?.setAttribute('aria-selected', String(isQr));
+    el.tabManualCode?.setAttribute('aria-selected', String(!isQr));
+    el.panelQrScan?.classList.toggle('hidden', !isQr);
+    el.panelManualCode?.classList.toggle('hidden', isQr);
+    showPairError('');
+    if (!isQr) stopQrCamera();
+}
+
+function applyDecodedQrText(rawText) {
+    const txt = String(rawText || '').trim();
+    if (!txt) return false;
+    try {
+        const parsed = new URL(txt, window.location.origin);
+        const c = (parsed.searchParams.get('code') || '').trim().toUpperCase();
+        const pt = (parsed.searchParams.get('pt') || '').trim();
+        if (c && pt) {
+            code = c;
+            pairingToken = pt;
+            stopQrCamera();
+            connectWs();
+            return true;
+        }
+    } catch {
+        // Not a valid pairing URL
+    }
+    return false;
+}
+
+el.tabQrScan?.addEventListener('click', () => setPairTab('qr'));
+el.tabManualCode?.addEventListener('click', () => setPairTab('manual'));
+el.btnStopQrCam?.addEventListener('click', () => stopQrCamera());
+
+el.btnStartQrCam?.addEventListener('click', async () => {
+    showPairError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+        showPairError('Live camera needs HTTPS or localhost. Use "Take Photo / Upload QR Image" below, or scan with your phone Camera app.');
+        return;
+    }
+    if (!('BarcodeDetector' in window)) {
+        showPairError('This browser lacks live QR detection. Use "Take Photo / Upload QR Image" below instead!');
+        return;
+    }
+    try {
+        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        el.qrVideo.srcObject = qrStream;
+        el.qrVideoWrap?.classList.remove('hidden');
+        el.btnStartQrCam?.classList.add('hidden');
+        el.btnStopQrCam?.classList.remove('hidden');
+        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        qrScanTimer = setInterval(async () => {
+            if (!el.qrVideo || el.qrVideo.readyState < 2) return;
+            try {
+                const hits = await detector.detect(el.qrVideo);
+                if (hits?.length) {
+                    if (applyDecodedQrText(hits[0].rawValue)) return;
+                }
+            } catch {
+                // Keep scanning
+            }
+        }, 280);
+    } catch {
+        stopQrCamera();
+        showPairError('Camera permission denied or unavailable. Use "Take Photo / Upload QR Image" or switch to Enter Code.');
+    }
+});
+
+el.inputQrFile?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    showPairError('Reading QR image...');
+    try {
+        if ('BarcodeDetector' in window && typeof createImageBitmap === 'function') {
+            try {
+                const bmp = await createImageBitmap(file);
+                const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                const hits = await detector.detect(bmp);
+                if (hits?.length && applyDecodedQrText(hits[0].rawValue)) {
+                    showPairError('');
+                    return;
+                }
+            } catch {
+                // Fallback to server-side OpenCV decoder
+            }
+        }
+        const res = await fetch('/api/controller/decode-qr', {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
+            body: file,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data.detail || `Could not decode QR (${res.status}).`);
+        }
+        code = data.code;
+        pairingToken = data.pairingToken;
+        showPairError('');
+        connectWs();
+    } catch (err) {
+        showPairError(err.message || 'Could not read QR image. Try Enter Code instead.');
+    } finally {
+        e.target.value = '';
+    }
+});
 
 // Manual pairing form
 el.formManual.addEventListener('submit', async (e) => {
@@ -406,6 +542,10 @@ setInterval(() => {
         ws.send(JSON.stringify({ type: 'ping' }));
     }
 }, 15000);
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopQrCamera();
+});
 
 applyPrefs();
 if (code && pairingToken) {

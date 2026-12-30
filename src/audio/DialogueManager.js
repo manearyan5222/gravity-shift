@@ -323,7 +323,6 @@ export class DialogueManager {
 
     _canFire(priority) {
         if (!this.audio?.voice || this.audio.voice.muted || this.audio.voice.volume <= 0.01) return false;
-        if (this.audio.voice.isSpeaking) return false;
         const now = performance.now();
         if (priority >= PRIORITY.HIGH) {
             return (now - this.lastAnyTriggerMs) >= this.config.highPriorityGapMs;

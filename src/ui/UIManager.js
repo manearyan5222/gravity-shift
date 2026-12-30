@@ -148,6 +148,7 @@ export class UIManager {
             customName: document.getElementById('custom-name'),
             customArchetypeGrid: document.getElementById('custom-archetype-grid'),
             customVisor: document.getElementById('custom-visor'),
+            customFace: document.getElementById('custom-face'),
             customSuitSwatches: document.getElementById('custom-suit-swatches'),
             customTrimSwatches: document.getElementById('custom-trim-swatches'),
 
@@ -379,6 +380,10 @@ export class UIManager {
             this.handlers.onCustomizeChange({ visorFinish: e.target.value });
         });
 
+        this.el.customFace?.addEventListener('change', (e) => {
+            this.handlers.onCustomizeChange({ faceStyle: e.target.value });
+        });
+
         this.el.customSuitSwatches?.querySelectorAll('.swatch').forEach((btn) => {
             btn.addEventListener('click', () => {
                 this._markActiveSwatch(this.el.customSuitSwatches, btn.dataset.color);
@@ -426,6 +431,7 @@ export class UIManager {
     initCustomization(cfg) {
         if (this.el.customName) this.el.customName.value = cfg.name || 'Aryan';
         if (this.el.customVisor) this.el.customVisor.value = cfg.visorFinish || 'CYAN_CHROME';
+        if (this.el.customFace) this.el.customFace.value = cfg.faceStyle || 'CLASSIC_BOT';
         if (this.el.hudExplorer) this.el.hudExplorer.textContent = (cfg.name || 'Aryan').toUpperCase();
         this.miniBubble?.setCustomization(cfg);
         this._markActiveArchetype(cfg.characterId || 'SPRINTER');
@@ -442,7 +448,7 @@ export class UIManager {
         touchMode = 'AUTO',
         orientationMode = 'AUTO',
         quality = 'AUTO',
-        popupMsgsEnabled = false,
+        popupMsgsEnabled = true,
         musicMuted = false,
         sfxMuted = false,
         serverUrl = '',
@@ -1046,7 +1052,7 @@ export class UIManager {
             return;
         }
         this.miniBubble?.show(text, tone, duration);
-        this.voiceCaptionTimer = Math.max(2.0, duration);
+        this.voiceCaptionTimer = Math.max(5.5, duration);
     }
 
     updateTimers(dt) {

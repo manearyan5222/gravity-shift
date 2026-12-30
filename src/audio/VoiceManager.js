@@ -3,17 +3,28 @@
  *
  * All voice MP3 recordings and browser TTS synthesis have been removed.
  * Approved Hindi (HI-001..HI-220) and Marathi (MR-001..MR-220) messages remain
- * intact in DialogueBank.js / MarnglishBank.js and appear strictly as optional
- * HUD popup messages when enabled in Settings.
+ * intact in DialogueBank.js / MarnglishBank.js and appear via the customizable
+ * mini-character speech bubble.
  *
- * Default: OFF (no popup messages).
+ * Default: ON (one-time migration resets prior auto-OFF default to ON once;
+ * toggling OFF in Settings persists afterward). Incoming messages cleanly
+ * preempt the currently displayed message so the latest one always appears.
  */
 export class VoiceManager {
     constructor(audioManager) {
         this.audio = audioManager;
         this.voiceGain = null;
 
-        this.popupEnabled = this._loadBool('gs_popup_msgs', false);
+        try {
+            if (!localStorage.getItem('gs_popup_default_on_v2')) {
+                localStorage.setItem('gs_popup_msgs', 'ON');
+                localStorage.setItem('gs_popup_default_on_v2', '1');
+            }
+        } catch {
+            // Ignore
+        }
+
+        this.popupEnabled = this._loadBool('gs_popup_msgs', true);
         // Keep volume/muted mirrors aligned so DialogueManager skips triggers when OFF
         this.volume = this.popupEnabled ? 1.0 : 0.0;
         this.muted = !this.popupEnabled;
@@ -51,13 +62,8 @@ export class VoiceManager {
         return false;
     }
 
-    attachContext() {
-        // Text-only popup manager — no Web Audio voice graph needed
-    }
-
-    preload() {
-        // No audio files to preload
-    }
+    attachContext() {}
+    preload() {}
 
     _effectiveGain() {
         return 0;
@@ -73,7 +79,6 @@ export class VoiceManager {
         }
     }
 
-    // Legacy compatibility hooks kept for profile sync / external callers
     setVolume(val) {
         this.setPopupEnabled(Number(val) > 0.01);
     }
@@ -94,7 +99,12 @@ export class VoiceManager {
 
     playDialogueLine(lineObj, priority = 2, opts = {}) {
         if (!lineObj || !this.popupEnabled) return false;
-        if (this.isSpeaking) return false;
+
+        // Always preempt any active popup so the latest message displays immediately
+        if (this._hideTimer) {
+            clearTimeout(this._hideTimer);
+            this._hideTimer = null;
+        }
 
         const onPlayed = typeof opts.onPlayed === 'function' ? opts.onPlayed : null;
         const seq = ++this._speakSeq;
@@ -105,7 +115,8 @@ export class VoiceManager {
         this.playCount += 1;
 
         const text = String(lineObj.text || '');
-        const durationSec = Math.max(2.6, Math.min(5.2, 1.8 + text.length * 0.04));
+        // Comfortable reading time (5.5s – 9.5s)
+        const durationSec = Math.max(5.5, Math.min(9.5, 4.0 + text.length * 0.075));
 
         if (this.onCaption) {
             this.onCaption(text, lineObj.tone, durationSec);
@@ -114,7 +125,6 @@ export class VoiceManager {
             onPlayed(lineObj);
         }
 
-        if (this._hideTimer) clearTimeout(this._hideTimer);
         this._hideTimer = setTimeout(() => {
             if (seq === this._speakSeq) {
                 this.isSpeaking = false;
@@ -127,7 +137,6 @@ export class VoiceManager {
         return true;
     }
 
-    // Voice micro-chimes disabled since voice audio was removed (normal SFX stay intact)
     playJump() {}
     playGravityShift() {}
     playCheckpoint() {}

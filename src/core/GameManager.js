@@ -393,7 +393,7 @@ export class GameManager {
                 this.cameraController.currentDist = 3.55;
                 this.cameraController.distance = 3.55;
                 this.cameraController.pitch = -0.10;
-                this.cameraController.yaw = 0.35;
+                this.cameraController.yaw = Math.PI - 0.30; // Start facing the front visor so face styles are immediately visible
                 // Center pivot vertically on astronaut torso (boots + helmet fully visible in landscape)
                 this.cameraController.smoothedPivot.copy(this.player.position).add(new THREE.Vector3(0, 1.0, 0));
                 const isLandscape = window.innerWidth > window.innerHeight;
@@ -415,7 +415,12 @@ export class GameManager {
                 this._syncProfileToAccount();
                 this.ui.showScreen('mainMenu');
             },
-            onCustomizeChange: (patch) => this.setPlayerCustomization(patch),
+            onCustomizeChange: (patch) => {
+                this.setPlayerCustomization(patch);
+                if (this.state === 'CUSTOMIZE' && (patch.faceStyle !== undefined || patch.visorFinish !== undefined)) {
+                    this.cameraController.yaw = Math.PI - 0.20;
+                }
+            },
             onOpenSettings: () => {
                 this.audio.unlock();
                 this.ui.showScreen('settings');
@@ -563,6 +568,7 @@ export class GameManager {
             characterId: 'SPRINTER',
             suitColor: '#e2e8f0',
             visorFinish: 'CYAN_CHROME',
+            faceStyle: 'CLASSIC_BOT',
             trimColor: '#38bdf8',
         });
 
@@ -2380,7 +2386,7 @@ export class GameManager {
                 this.cameraController.focusRightFrac = isLandscape ? (window.innerWidth <= 960 ? 0.23 : 0.27) : 0.5;
                 this.cameraController.smoothedPivot.copy(this.player.position);
                 this.cameraController.smoothedPivot.y += 1.0;
-                this.cameraController.yaw += dt * 0.55;
+                this.cameraController.yaw += dt * 0.26;
             } else {
                 this.cameraController.focusRightFrac = 0.5;
                 this.cameraController.yaw += dt * 0.12;

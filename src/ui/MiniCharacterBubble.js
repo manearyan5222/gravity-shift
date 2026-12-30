@@ -1,12 +1,13 @@
 /**
  * Interactive Mini-Character Speech Bubble Companion.
  *
- * Renders a customized mini SVG version of the player's selected astronaut
- * (archetype, suit color, trim color, visor finish, explorer name) on the side
- * of the screen with a speech bubble tail, talking waveform, floating emotion
- * glyphs, and CSS keyframe body motions matching all dialogue tones.
- *
- * All dynamic strings and colors are strictly sanitized (no raw HTML injection).
+ * Mirrors the exact 3D playable astronaut silhouette from PlayerController.js:
+ *  - Rounded sphere helmet + curved glossy visor (5 finishes) + side ear comms pods
+ *  - Collar ring + dark armored chest plate (#162032) + glowing circular telemetry core
+ *  - Belt + articulated sleeves + trim gauntlets
+ *  - Class gear: SPRINTER (twin angled aero fins), ACROBAT (glider wings), TITAN (heavy pauldrons + mohawk crest)
+ *  - Selected customizable Visor Face (CLASSIC_BOT / HAPPY / FIERCE / COOL_SHADES / KAWAII / PIXEL_RETRO)
+ *    with dynamic emotion reactions + body motion keyframes + talking waveform.
  */
 
 const VISOR_GRADIENTS = {
@@ -18,6 +19,7 @@ const VISOR_GRADIENTS = {
 };
 
 const VALID_ARCHETYPES = new Set(['SPRINTER', 'ACROBAT', 'TITAN']);
+const VALID_FACES = new Set(['CLASSIC_BOT', 'HAPPY', 'FIERCE', 'COOL_SHADES', 'KAWAII', 'PIXEL_RETRO']);
 
 function safeHex(val, fallback) {
     return /^#[0-9a-fA-F]{6}$/.test(String(val || '')) ? String(val) : fallback;
@@ -69,8 +71,63 @@ function normalizeEmotion(tone) {
     }
 }
 
-function buildFaceMarkup(emotion) {
+function buildSignatureFaceMarkup(faceStyle) {
     const glow = '#ffffff';
+    switch (faceStyle) {
+        case 'HAPPY':
+            return `
+                <path d="M23 36.5 Q27.5 31 32 36.5" stroke="${glow}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <path d="M40 36.5 Q44.5 31 49 36.5" stroke="${glow}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <path class="mini-talk-mouth" d="M29.5 41.5 Q36 47 42.5 41.5" stroke="${glow}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            `;
+        case 'FIERCE':
+            return `
+                <path d="M22.5 31 L31 34.5 M49.5 31 L41 34.5" stroke="${glow}" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="27.5" cy="36.8" r="2.2" fill="${glow}"/>
+                <circle cx="44.5" cy="36.8" r="2.2" fill="${glow}"/>
+                <path class="mini-talk-mouth" d="M29 44 Q36 40.5 43 44" stroke="${glow}" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+            `;
+        case 'COOL_SHADES':
+            return `
+                <rect x="20.5" y="31.5" width="13.5" height="7.8" rx="2.5" fill="#020617" stroke="${glow}" stroke-width="1.2"/>
+                <rect x="38" y="31.5" width="13.5" height="7.8" rx="2.5" fill="#020617" stroke="${glow}" stroke-width="1.2"/>
+                <rect x="33.5" y="34" width="5" height="2" fill="#020617"/>
+                <line x1="22.8" y1="33.6" x2="27" y2="33.6" stroke="#ffffff" stroke-width="1.2" opacity="0.65"/>
+                <line x1="40.3" y1="33.6" x2="44.5" y2="33.6" stroke="#ffffff" stroke-width="1.2" opacity="0.65"/>
+                <path class="mini-talk-mouth" d="M31 43.2 Q37 45 42.5 41.8" stroke="${glow}" stroke-width="2" fill="none" stroke-linecap="round"/>
+            `;
+        case 'KAWAII':
+            return `
+                <circle cx="27.5" cy="35.5" r="3.9" fill="${glow}"/>
+                <circle cx="28.6" cy="34.2" r="1.3" fill="#0f172a"/>
+                <circle cx="44.5" cy="35.5" r="3.9" fill="${glow}"/>
+                <circle cx="45.6" cy="34.2" r="1.3" fill="#0f172a"/>
+                <path class="mini-talk-mouth" d="M31.5 42.2 Q33.8 45.2 36 42.6 Q38.2 45.2 40.5 42.2" stroke="${glow}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+            `;
+        case 'PIXEL_RETRO':
+            return `
+                <rect x="24" y="32" width="6.5" height="6.5" fill="${glow}"/>
+                <rect x="41.5" y="32" width="6.5" height="6.5" fill="${glow}"/>
+                <rect class="mini-talk-mouth" x="29.5" y="41.5" width="3" height="2.4" fill="${glow}"/>
+                <rect class="mini-talk-mouth" x="32.5" y="43.5" width="7" height="2.2" fill="${glow}"/>
+                <rect class="mini-talk-mouth" x="39.5" y="41.5" width="3" height="2.4" fill="${glow}"/>
+            `;
+        default: // CLASSIC_BOT
+            return `
+                <rect x="24.5" y="31.5" width="5.5" height="8" rx="2.75" fill="${glow}"/>
+                <rect x="42" y="31.5" width="5.5" height="8" rx="2.75" fill="${glow}"/>
+                <path class="mini-talk-mouth" d="M30.5 43.2 Q36.5 45.4 42.5 42" stroke="${glow}" stroke-width="2" fill="none" stroke-linecap="round"/>
+            `;
+    }
+}
+
+function buildFaceMarkup(emotion, faceStyle) {
+    const glow = '#ffffff';
+    // Preserve player's chosen signature face for calm/sarcastic/impressed/curious/direct tones;
+    // morph into expressive reaction eyes for intense reactions!
+    if (emotion === 'sarcastic' || emotion === 'direct' || emotion === 'curious' || emotion === 'impressed') {
+        return buildSignatureFaceMarkup(faceStyle);
+    }
     switch (emotion) {
         case 'shouting':
             return `
@@ -93,7 +150,6 @@ function buildFaceMarkup(emotion) {
                 <path class="mini-talk-mouth" d="M30 43.5 L34 42 L38 44 L42 42.5" stroke="${glow}" stroke-width="2" fill="none" stroke-linecap="round"/>
             `;
         case 'excited':
-        case 'impressed':
             return `
                 <path d="M23 37 Q27.5 31 32 37" stroke="${glow}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
                 <path d="M40 37 Q44.5 31 49 37" stroke="${glow}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
@@ -132,15 +188,7 @@ function buildFaceMarkup(emotion) {
                 <circle cx="45" cy="36.5" r="1.9" fill="${glow}"/>
                 <path class="mini-talk-mouth" d="M31 43.5 Q34 41.5 36.5 43.5 Q39 45 41.5 43" stroke="${glow}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
             `;
-        case 'curious':
-            return `
-                <path d="M23 32 Q27 30 31 32" stroke="${glow}" stroke-width="2" fill="none" stroke-linecap="round"/>
-                <circle cx="27.5" cy="36.5" r="2.3" fill="${glow}"/>
-                <circle cx="44.5" cy="36.5" r="2.3" fill="${glow}"/>
-                <path class="mini-talk-mouth" d="M32 43 Q36 44.5 40 42.5" stroke="${glow}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
-            `;
         case 'whispering':
-        case 'direct':
             return `
                 <rect x="23" y="34.5" width="8.5" height="3.2" rx="1.6" fill="${glow}"/>
                 <rect x="40.5" y="34.5" width="8.5" height="3.2" rx="1.6" fill="${glow}"/>
@@ -152,14 +200,8 @@ function buildFaceMarkup(emotion) {
                 <line x1="41" y1="36.5" x2="48.5" y2="36.5" stroke="${glow}" stroke-width="2.2" stroke-linecap="round"/>
                 <line class="mini-talk-mouth" x1="33" y1="43.5" x2="39" y2="43.5" stroke="${glow}" stroke-width="1.9" stroke-linecap="round"/>
             `;
-        default: // sarcastic
-            return `
-                <line x1="22.5" y1="34" x2="31.5" y2="34.8" stroke="${glow}" stroke-width="2.2" stroke-linecap="round"/>
-                <circle cx="28.2" cy="37" r="1.8" fill="${glow}"/>
-                <line x1="40.5" y1="34.8" x2="49.5" y2="33.5" stroke="${glow}" stroke-width="2.2" stroke-linecap="round"/>
-                <circle cx="45.6" cy="36.8" r="1.8" fill="${glow}"/>
-                <path class="mini-talk-mouth" d="M31 43.2 Q37 44.8 42.5 41.8" stroke="${glow}" stroke-width="2" fill="none" stroke-linecap="round"/>
-            `;
+        default:
+            return buildSignatureFaceMarkup(faceStyle);
     }
 }
 
@@ -200,6 +242,7 @@ export class MiniCharacterBubble {
             characterId: 'SPRINTER',
             suitColor: '#e2e8f0',
             visorFinish: 'CYAN_CHROME',
+            faceStyle: 'CLASSIC_BOT',
             trimColor: '#38bdf8',
         };
         this.currentEmotion = 'sarcastic';
@@ -217,11 +260,13 @@ export class MiniCharacterBubble {
 
     setCustomization(custom = {}) {
         const nextArch = VALID_ARCHETYPES.has(custom.characterId) ? custom.characterId : this.customization.characterId;
+        const nextFace = VALID_FACES.has(custom.faceStyle) ? custom.faceStyle : this.customization.faceStyle;
         this.customization = {
             name: String(custom.name || this.customization.name || 'Pilot').trim().slice(0, 16) || 'Pilot',
             characterId: nextArch || 'SPRINTER',
             suitColor: safeHex(custom.suitColor, this.customization.suitColor || '#e2e8f0'),
             visorFinish: VISOR_GRADIENTS[custom.visorFinish] ? custom.visorFinish : (this.customization.visorFinish || 'CYAN_CHROME'),
+            faceStyle: nextFace || 'CLASSIC_BOT',
             trimColor: safeHex(custom.trimColor, this.customization.trimColor || '#38bdf8'),
         };
         if (this.nameEl) {
@@ -235,34 +280,36 @@ export class MiniCharacterBubble {
 
     _renderAvatar(emotion) {
         if (!this.avatarWrap) return;
-        const { suitColor, trimColor, visorFinish, characterId } = this.customization;
+        const { suitColor, trimColor, visorFinish, characterId, faceStyle } = this.customization;
         const suitShade = shadeHex(suitColor, 0.72);
         const [v0, v1, v2] = VISOR_GRADIENTS[visorFinish] || VISOR_GRADIENTS.CYAN_CHROME;
 
-        let archExtra = '';
+        // Exact class gear silhouettes matching PlayerController.js
+        let backGear = '';
+        let frontGear = '';
         if (characterId === 'TITAN') {
-            archExtra = `
-                <rect x="11" y="54" width="11" height="12" rx="4" fill="${trimColor}" stroke="#0f172a" stroke-width="1.4"/>
-                <rect x="50" y="54" width="11" height="12" rx="4" fill="${trimColor}" stroke="#0f172a" stroke-width="1.4"/>
-                <path d="M28 11 L36 7 L44 11 L41 16 L31 16 Z" fill="${trimColor}" stroke="#0f172a" stroke-width="1.2"/>
+            frontGear = `
+                <rect x="8.5" y="50" width="12.5" height="12" rx="3" fill="${trimColor}" stroke="#0f172a" stroke-width="1.4"/>
+                <rect x="51" y="50" width="12.5" height="12" rx="3" fill="${trimColor}" stroke="#0f172a" stroke-width="1.4"/>
+            `;
+            backGear = `
+                <rect x="31" y="6" width="10" height="12" rx="2.5" fill="${trimColor}" stroke="#0f172a" stroke-width="1.3"/>
             `;
         } else if (characterId === 'ACROBAT') {
-            archExtra = `
-                <line x1="22" y1="18" x2="17" y2="9" stroke="${trimColor}" stroke-width="2.6" stroke-linecap="round"/>
-                <circle cx="16.5" cy="8" r="2.6" fill="${v1}"/>
-                <line x1="50" y1="18" x2="55" y2="9" stroke="${trimColor}" stroke-width="2.6" stroke-linecap="round"/>
-                <circle cx="55.5" cy="8" r="2.6" fill="${v1}"/>
+            backGear = `
+                <polygon points="18,52 3,43 7,56 18,60" fill="${trimColor}" stroke="#0f172a" stroke-width="1.3"/>
+                <polygon points="54,52 69,43 65,56 54,60" fill="${trimColor}" stroke="#0f172a" stroke-width="1.3"/>
             `;
         } else {
-            // SPRINTER sleek dorsal aero fin
-            archExtra = `
-                <path d="M36 5 L42 15 L30 15 Z" fill="${trimColor}" stroke="#0f172a" stroke-width="1.2"/>
-                <line x1="14" y1="29" x2="9" y2="29" stroke="${trimColor}" stroke-width="2.4" stroke-linecap="round"/>
+            // SPRINTER: twin angled dorsal aero fins behind shoulders
+            backGear = `
+                <polygon points="22,52 14,34 26,46" fill="${trimColor}" stroke="#0f172a" stroke-width="1.3"/>
+                <polygon points="50,52 58,34 46,46" fill="${trimColor}" stroke="#0f172a" stroke-width="1.3"/>
             `;
         }
 
         this.avatarWrap.innerHTML = `
-            <svg viewBox="0 0 72 80" class="mini-astro-svg" aria-hidden="true">
+            <svg viewBox="0 0 72 82" class="mini-astro-svg" aria-hidden="true">
                 <defs>
                     <linearGradient id="miniVisorGrad" x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0%" stop-color="${v0}"/>
@@ -274,37 +321,45 @@ export class MiniCharacterBubble {
                         <stop offset="100%" stop-color="${suitShade}"/>
                     </linearGradient>
                 </defs>
-                <!-- Jetpack behind shoulders -->
-                <rect x="13" y="54" width="46" height="19" rx="7" fill="#1e293b" stroke="${trimColor}" stroke-width="1.4"/>
-                <!-- Shoulders & suit torso -->
-                <rect x="18" y="55" width="36" height="23" rx="10" fill="url(#miniSuitGrad)" stroke="#0f172a" stroke-width="1.6"/>
-                <rect x="27" y="61" width="18" height="10" rx="3" fill="${trimColor}"/>
-                <rect x="31" y="63.5" width="10" height="5" rx="1.5" fill="#0f172a" opacity="0.65"/>
-                ${archExtra}
-                <!-- Arms (right arm gently waves) -->
+                <!-- Rear class gear matching 3D astronaut -->
+                ${backGear}
+                <!-- Dorsal EVA jetpack peeking behind torso -->
+                <rect x="16" y="51" width="40" height="22" rx="6" fill="#162032" stroke="${trimColor}" stroke-width="1.2"/>
+                <!-- Armored exo-suit torso -->
+                <rect x="18" y="53" width="36" height="24" rx="8" fill="url(#miniSuitGrad)" stroke="#0f172a" stroke-width="1.6"/>
+                <!-- Dark chest plate & glowing telemetry core (matches 3D chestPlate + coreMat) -->
+                <rect x="22" y="56" width="28" height="14" rx="3.5" fill="#162032" stroke="#0f172a" stroke-width="1.2"/>
+                <circle cx="36" cy="63" r="4.8" fill="#facc15" stroke="#0f172a" stroke-width="1"/>
+                <circle cx="36" cy="63" r="2.2" fill="#fef9c3"/>
+                <!-- Dark utility belt -->
+                <rect x="17" y="71" width="38" height="6" rx="2.5" fill="#162032" stroke="#0f172a" stroke-width="1.2"/>
+                <!-- Collar ring (matches 3D torus collar) -->
+                <rect x="23" y="49" width="26" height="5.5" rx="2.75" fill="${trimColor}" stroke="#0f172a" stroke-width="1.2"/>
+                <!-- Arms with shoulder pauldrons & trim gauntlets -->
                 <g class="mini-arm-wave">
-                    <rect x="52" y="56" width="9" height="17" rx="4.5" fill="url(#miniSuitGrad)" stroke="#0f172a" stroke-width="1.4"/>
-                    <circle cx="56.5" cy="73" r="3.4" fill="${trimColor}"/>
+                    <rect x="52.5" y="54" width="9" height="18" rx="4.2" fill="url(#miniSuitGrad)" stroke="#0f172a" stroke-width="1.4"/>
+                    <rect x="52" y="67.5" width="10" height="6" rx="2.4" fill="${trimColor}" stroke="#0f172a" stroke-width="1.2"/>
                 </g>
-                <rect x="11" y="57" width="9" height="16" rx="4.5" fill="url(#miniSuitGrad)" stroke="#0f172a" stroke-width="1.4"/>
-                <circle cx="15.5" cy="72.5" r="3.2" fill="${trimColor}"/>
-                <!-- Helmet head -->
+                <rect x="10.5" y="54" width="9" height="18" rx="4.2" fill="url(#miniSuitGrad)" stroke="#0f172a" stroke-width="1.4"/>
+                <rect x="10" y="67.5" width="10" height="6" rx="2.4" fill="${trimColor}" stroke="#0f172a" stroke-width="1.2"/>
+                <!-- Front class gear (Titan heavy pauldrons) -->
+                ${frontGear}
+                <!-- Sculpted Rounded Sphere Helmet + Ear Comms Pods + Reflective Visor -->
                 <g class="mini-head">
-                    <rect x="13" y="15" width="46" height="40" rx="18" fill="url(#miniSuitGrad)" stroke="#0f172a" stroke-width="1.8"/>
-                    <!-- Trim ear pods -->
-                    <rect x="9.5" y="30" width="5" height="12" rx="2.5" fill="${trimColor}"/>
-                    <rect x="57.5" y="30" width="5" height="12" rx="2.5" fill="${trimColor}"/>
-                    <!-- Reflective visor -->
-                    <rect x="19" y="25" width="34" height="23" rx="10" fill="url(#miniVisorGrad)" stroke="#0f172a" stroke-width="1.6"/>
-                    <path d="M23 29 Q33 26.5 47 29.5" stroke="#ffffff" stroke-width="1.8" opacity="0.45" fill="none" stroke-linecap="round"/>
-                    ${buildFaceMarkup(emotion)}
+                    <circle cx="36" cy="34" r="20.5" fill="url(#miniSuitGrad)" stroke="#0f172a" stroke-width="1.8"/>
+                    <rect x="11.5" y="29" width="5.5" height="11" rx="2.5" fill="${trimColor}" stroke="#0f172a" stroke-width="1.2"/>
+                    <rect x="55" y="29" width="5.5" height="11" rx="2.5" fill="${trimColor}" stroke="#0f172a" stroke-width="1.2"/>
+                    <!-- Curved reflective visor matching 3D helmet -->
+                    <rect x="19" y="24" width="34" height="23" rx="11" fill="url(#miniVisorGrad)" stroke="#0f172a" stroke-width="1.6"/>
+                    <path d="M23.5 28.5 Q34 26 46.5 29" stroke="#ffffff" stroke-width="1.8" opacity="0.45" fill="none" stroke-linecap="round"/>
+                    ${buildFaceMarkup(emotion, faceStyle)}
                 </g>
                 ${buildFxGlyph(emotion)}
             </svg>
         `;
     }
 
-    show(text, tone = 'SARCASTIC', duration = 3.0) {
+    show(text, tone = 'SARCASTIC', duration = 6.0) {
         if (!this.root || !text) return;
         const emotion = normalizeEmotion(tone);
         this.currentEmotion = emotion;
@@ -319,12 +374,12 @@ export class MiniCharacterBubble {
         this.root.style.setProperty('--mini-trim', this.customization.trimColor);
         this.root.classList.remove('hidden');
 
-        // Re-trigger pop-in animation cleanly
+        // Re-trigger pop-in animation cleanly on preempted messages
         this.root.classList.remove('pop-in');
         void this.root.offsetWidth;
         this.root.classList.add('pop-in');
 
-        this.hideTimer = Math.max(2.0, duration);
+        this.hideTimer = Math.max(5.5, duration);
     }
 
     hide() {

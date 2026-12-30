@@ -10,6 +10,15 @@ export const VISOR_FINISHES = {
     AMETHYST_PRISM: { label: 'Amethyst Prism', color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.7, metalness: 0.9, roughness: 0.08 },
 };
 
+export const FACE_STYLES = {
+    CLASSIC_BOT: { id: 'CLASSIC_BOT', label: 'Classic Bot' },
+    HAPPY: { id: 'HAPPY', label: 'Cheerful (^ ^)' },
+    FIERCE: { id: 'FIERCE', label: 'Fierce (>_<)' },
+    COOL_SHADES: { id: 'COOL_SHADES', label: 'Cyber Shades' },
+    KAWAII: { id: 'KAWAII', label: 'Cute Bot (o w o)' },
+    PIXEL_RETRO: { id: 'PIXEL_RETRO', label: 'Retro 8-Bit' },
+};
+
 export const CHARACTER_ARCHETYPES = {
     SPRINTER: {
         id: 'SPRINTER',
@@ -129,6 +138,7 @@ export class PlayerController {
             characterId: 'SPRINTER',
             suitColor: '#e2e8f0',
             visorFinish: 'CYAN_CHROME',
+            faceStyle: 'CLASSIC_BOT',
             trimColor: '#38bdf8',
         };
 
@@ -267,10 +277,28 @@ export class PlayerController {
             addShadowMesh(pod);
         });
 
-        const visor = new THREE.Mesh(new THREE.SphereGeometry(0.245, 16, 12, 0, Math.PI * 2, 0.35, 1.45), this.visorMat);
-        visor.rotation.x = Math.PI * 0.45;
+        const visor = new THREE.Mesh(new THREE.SphereGeometry(0.245, 20, 14, 0, Math.PI * 2, 0, 0.95), this.visorMat);
+        visor.rotation.x = -Math.PI * 0.5;
         visor.position.set(0, 1.70, -0.08);
         this.visualRoot.add(visor);
+
+        // Customizable LED Visor Face decal (curved flush over front of helmet visor)
+        this.faceCanvas = document.createElement('canvas');
+        this.faceCanvas.width = 256;
+        this.faceCanvas.height = 128;
+        this.faceTex = new THREE.CanvasTexture(this.faceCanvas);
+        this.faceTex.colorSpace = THREE.SRGBColorSpace;
+        this.faceMat = new THREE.MeshBasicMaterial({
+            map: this.faceTex,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.FrontSide,
+        });
+        const faceGeo = new THREE.CylinderGeometry(0.258, 0.258, 0.19, 18, 1, true, Math.PI - 0.68, 1.36);
+        this.faceMesh = new THREE.Mesh(faceGeo, this.faceMat);
+        this.faceMesh.position.set(0, 1.70, -0.075);
+        this.visualRoot.add(this.faceMesh);
+        this._drawVisorFace();
 
         // Articulated Arms (Shoulder Pauldrons + Upper Sleeve + Armored Gauntlets)
         const buildArm = (side) => {
@@ -454,6 +482,124 @@ export class PlayerController {
             this.visorMat.roughness = vPreset.roughness;
         }
         this._syncArchetypeVisual();
+        this._drawVisorFace();
+    }
+
+    _drawVisorFace() {
+        if (!this.faceCanvas || !this.faceTex) return;
+        const ctx = this.faceCanvas.getContext('2d');
+        const W = this.faceCanvas.width;
+        const H = this.faceCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const style = FACE_STYLES[this.customization?.faceStyle] ? this.customization.faceStyle : 'CLASSIC_BOT';
+
+        // Crisp dark backing halo for readability on light/gold visors
+        const strokeGlow = (drawFn, width = 10) => {
+            ctx.strokeStyle = 'rgba(2, 6, 23, 0.72)';
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+            ctx.lineWidth = width + 7;
+            drawFn(true);
+            ctx.strokeStyle = '#ffffff';
+            ctx.fillStyle = '#ffffff';
+            ctx.lineWidth = width;
+            drawFn(false);
+        };
+
+        if (style === 'HAPPY') {
+            strokeGlow(() => {
+                ctx.beginPath();
+                ctx.arc(82, 58, 21, Math.PI * 1.12, Math.PI * 1.88);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(174, 58, 21, Math.PI * 1.12, Math.PI * 1.88);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(128, 72, 26, Math.PI * 0.15, Math.PI * 0.85);
+                ctx.stroke();
+            }, 9);
+        } else if (style === 'FIERCE') {
+            strokeGlow(() => {
+                ctx.beginPath();
+                ctx.moveTo(56, 36); ctx.lineTo(104, 54);
+                ctx.moveTo(200, 36); ctx.lineTo(152, 54);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(84, 62, 11, 0, Math.PI * 2);
+                ctx.arc(172, 62, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(96, 94); ctx.quadraticCurveTo(128, 78, 160, 94);
+                ctx.stroke();
+            }, 9);
+        } else if (style === 'COOL_SHADES') {
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            const roundRect = (x, y, w, h, r) => {
+                ctx.beginPath();
+                ctx.roundRect(x, y, w, h, r);
+                ctx.fill();
+                ctx.stroke();
+            };
+            roundRect(42, 34, 76, 40, 10);
+            roundRect(138, 34, 76, 40, 10);
+            ctx.fillRect(114, 48, 28, 10);
+            ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(54, 44); ctx.lineTo(74, 44);
+            ctx.moveTo(150, 44); ctx.lineTo(170, 44);
+            ctx.stroke();
+            strokeGlow(() => {
+                ctx.beginPath();
+                ctx.moveTo(98, 92); ctx.quadraticCurveTo(132, 104, 158, 86);
+                ctx.stroke();
+            }, 8);
+        } else if (style === 'KAWAII') {
+            strokeGlow(() => {
+                ctx.beginPath();
+                ctx.arc(84, 56, 22, 0, Math.PI * 2);
+                ctx.arc(172, 56, 22, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(106, 86);
+                ctx.quadraticCurveTo(117, 102, 128, 88);
+                ctx.quadraticCurveTo(139, 102, 150, 86);
+                ctx.stroke();
+            }, 8);
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(90, 49, 7, 0, Math.PI * 2);
+            ctx.arc(178, 49, 7, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (style === 'PIXEL_RETRO') {
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+            ctx.fillRect(60, 32, 42, 42);
+            ctx.fillRect(154, 32, 42, 42);
+            ctx.fillRect(92, 84, 72, 22);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(66, 38, 30, 30);
+            ctx.fillRect(160, 38, 30, 30);
+            ctx.fillRect(98, 86, 12, 12);
+            ctx.fillRect(110, 94, 36, 10);
+            ctx.fillRect(146, 86, 12, 12);
+        } else {
+            // CLASSIC_BOT: sleek glowing pill eyes + chill smirk
+            strokeGlow(() => {
+                ctx.beginPath();
+                ctx.roundRect(68, 38, 28, 40, 14);
+                ctx.roundRect(160, 38, 28, 40, 14);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(96, 94); ctx.quadraticCurveTo(128, 106, 160, 88);
+                ctx.stroke();
+            }, 8);
+        }
+        ctx.restore();
+        this.faceTex.needsUpdate = true;
     }
 
     faceTarget(targetPos, dt = null, turnRate = 10) {
@@ -946,6 +1092,7 @@ export class PlayerController {
 
     dispose() {
         this.scene.remove(this.group);
+        if (this.faceTex) this.faceTex.dispose();
         if (this._blobShadow) {
             this.scene.remove(this._blobShadow);
             this._blobShadow.geometry.dispose();

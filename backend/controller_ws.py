@@ -15,6 +15,7 @@ import socket
 import time
 from typing import Optional
 
+from urllib.parse import parse_qs, urlparse
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
@@ -189,6 +190,48 @@ def claim_manual_code(payload: ManualClaimPayload, request: Request):
     sess.pairing_token_hash = hash_token(fresh_pt)
     sess.code_claimed = True
     return {'ok': True, 'code': sess.code, 'pairingToken': fresh_pt, 'ownerLabel': sess.owner_label}
+
+
+@router.post('/decode-qr')
+async def decode_qr_image(request: Request):
+    """Decode a raw QR image body uploaded from a phone (works over plain HTTP LAN Wi-Fi, no extra deps)."""
+    enforce_rate_limit(f'decode_qr:{get_client_ip(request)}', max_requests=25, window_seconds=120)
+    raw = await request.body()
+    if not raw or len(raw) > 4 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail='Please upload a valid QR image (max 4 MB).')
+    try:
+        import cv2
+        import numpy as np
+        arr = np.frombuffer(raw, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            raise ValueError('Unreadable image')
+        det = cv2.QRCodeDetector()
+        text, _, _ = det.detectAndDecode(img)
+        if not text:
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            text, _, _ = det.detectAndDecode(gray)
+        if not text:
+            padded = cv2.copyMakeBorder(img, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+            text, _, _ = det.detectAndDecode(padded)
+            if not text:
+                pgray = cv2.cvtColor(padded, cv2.COLOR_BGR2GRAY)
+                text, _, _ = det.detectAndDecode(pgray)
+    except Exception:
+        raise HTTPException(status_code=400, detail='Could not read that image. Try a clearer photo or enter the code manually.')
+    if not text:
+        raise HTTPException(status_code=422, detail='No QR code found in the photo. Move closer or enter the 6-character code manually.')
+
+    parsed = urlparse(text.strip())
+    qs = parse_qs(parsed.query)
+    code = (qs.get('code', [''])[0] or '').strip().upper()
+    pt = (qs.get('pt', [''])[0] or '').strip()
+    if not code or not pt:
+        raise HTTPException(status_code=422, detail='That QR code is not a Gravity Shift pairing code.')
+    sess = hub.get_session(code)
+    if not sess or hash_token(pt) != sess.pairing_token_hash:
+        raise HTTPException(status_code=403, detail='Pairing QR expired or invalid. Tap Connect & Generate QR on PC.')
+    return {'ok': True, 'code': sess.code, 'pairingToken': pt, 'ownerLabel': sess.owner_label}
 
 
 @ws_router.websocket('/ws/controller-host/{code}')
