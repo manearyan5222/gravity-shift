@@ -151,6 +151,10 @@ function renderDevices() {
         el.deviceList.appendChild(empty);
         return;
     }
+    devices.sort((a, b) => {
+        const score = (x) => /desktop|laptop|pc|win|macbook|notebook/i.test(x.name || '') ? 0 : 1;
+        return score(a) - score(b);
+    });
     for (const d of devices) {
         const btn = document.createElement('button');
         btn.type = 'button';

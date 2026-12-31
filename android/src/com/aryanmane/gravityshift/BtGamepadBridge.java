@@ -399,12 +399,12 @@ public class BtGamepadBridge {
                     BluetoothHidDevice.SUBCLASS1_NONE,
                     HID_REPORT_DESCRIPTOR
                 );
-                BluetoothHidDeviceAppQosSettings qos = new BluetoothHidDeviceAppQosSettings(
-                    BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT,
-                    800, 9, 0, 11250,
-                    BluetoothHidDeviceAppQosSettings.MAX
-                );
-                hidDevice.registerApp(sdp, null, qos, executor, hidCallback);
+                // Pass null QoS so Qualcomm/Windows BT stacks use safest default L2CAP negotiation
+                boolean ok = hidDevice.registerApp(sdp, null, null, executor, hidCallback);
+                if (!ok) {
+                    lastError = "Android rejected Bluetooth HID registration. Close other gamepad apps (e.g. Phone Input) and retry.";
+                    notifyStatus();
+                }
             } catch (Throwable t) {
                 lastError = "Failed to register HID gamepad: " + safeMsg(t);
                 notifyStatus();
@@ -438,6 +438,7 @@ public class BtGamepadBridge {
             notifyStatus();
         }
 
+        @SuppressLint("MissingPermission")
         @Override
         public void onConnectionStateChanged(BluetoothDevice device, int state) {
             if (state == BluetoothProfile.STATE_CONNECTED) {
@@ -445,17 +446,60 @@ public class BtGamepadBridge {
                 connecting = false;
                 hostName = safeDeviceName(device);
                 lastError = "";
+                releaseAllInputs();
             } else if (state == BluetoothProfile.STATE_CONNECTING) {
                 connecting = true;
                 hostName = safeDeviceName(device);
+                lastError = "";
             } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
+                boolean wasConnecting = connecting;
+                String attempted = hostName.isEmpty() ? safeDeviceName(device) : hostName;
                 if (activeHost == null || device == null || activeHost.getAddress().equals(device.getAddress())) {
                     activeHost = null;
                     hostName = "";
                 }
                 connecting = false;
+                if (wasConnecting) {
+                    lastError = attempted + " rejected the HID gamepad link. Remove this phone from Windows Bluetooth, keep THIS screen open ('Ready • Pick PC'), then pair again once.";
+                }
             }
             notifyStatus();
+        }
+
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
+            if (hidDevice == null || !hasPermissions()) return;
+            try {
+                if (type == BluetoothHidDevice.REPORT_TYPE_INPUT) {
+                    synchronized (reportBuf) {
+                        hidDevice.replyReport(device, type, (byte) REPORT_ID, reportBuf);
+                    }
+                } else {
+                    hidDevice.reportError(device, BluetoothHidDevice.ERROR_RSP_UNSUPPORTED_REQ);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onSetProtocol(BluetoothDevice device, byte protocol) {
+            if (hidDevice == null || !hasPermissions()) return;
+            try {
+                hidDevice.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS);
+            } catch (Throwable ignored) {
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onSetReport(BluetoothDevice device, byte type, byte id, byte[] data) {
+            if (hidDevice == null || !hasPermissions()) return;
+            try {
+                hidDevice.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS);
+            } catch (Throwable ignored) {
+            }
         }
     };
 
