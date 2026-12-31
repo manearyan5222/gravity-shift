@@ -8,8 +8,8 @@
     <style>
         :root {
             --bg: #030712;
-            --panel: rgba(12, 20, 38, 0.94);
-            --border: rgba(56, 189, 248, 0.38);
+            --panel: rgba(8, 13, 25, 0.88);
+            --border: rgba(255, 255, 255, 0.16);
             --accent: #38bdf8;
             --ok: #4ade80;
             --warn: #fbbf24;
@@ -21,50 +21,58 @@
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
         html, body {
             width: 100%; height: 100%; height: 100dvh; overflow: hidden;
-            background: radial-gradient(circle at top, #0f172a 0%, #030712 72%);
+            background: radial-gradient(ellipse at 50% 25%, #0f1d38 0%, #050b18 52%, #020612 100%);
             color: var(--text);
             font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
         }
         .hidden { display: none !important; }
+
+        /* Slim translucent top bar */
         .top-bar {
-            display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            padding: 8px 12px;
-            background: rgba(2, 6, 23, 0.92);
-            border-bottom: 1px solid rgba(56, 189, 248, 0.24);
-            flex-wrap: wrap;
+            position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+            background: rgba(3, 7, 18, 0.62);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
-        .brand { font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); }
+        .brand { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; color: #7dd3fc; white-space: nowrap; }
         .status-pill {
             display: inline-flex; align-items: center; gap: 6px;
-            padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
-            border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.8);
-            color: var(--warn);
+            padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+            border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.72);
+            color: var(--warn); white-space: nowrap; max-width: 44vw; overflow: hidden; text-overflow: ellipsis;
         }
-        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); flex-shrink: 0; }
         .status-pill.connected { border-color: rgba(74, 222, 128, 0.65); color: var(--ok); }
         .status-pill.connected .status-dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
         .status-pill.offline { border-color: rgba(248, 113, 113, 0.6); color: var(--danger); }
         .status-pill.offline .status-dot { background: var(--danger); }
 
-        .bar-actions { display: flex; gap: 6px; align-items: center; }
+        .bar-actions { display: flex; gap: 5px; align-items: center; }
         .mini-btn {
-            padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.35);
-            background: rgba(30, 41, 59, 0.88); color: var(--text); font-size: 11px; font-weight: 700;
-            cursor: pointer;
+            padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(15, 23, 42, 0.78); color: var(--text); font-size: 10.5px; font-weight: 700;
+            cursor: pointer; white-space: nowrap;
         }
-        .mini-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
+        .mini-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.24); color: #e0f2fe; }
         .mini-btn.danger { border-color: rgba(248, 113, 113, 0.55); color: #fecaca; background: rgba(127, 29, 29, 0.45); }
 
+        /* Pairing Card */
         .pair-card {
+            position: relative; z-index: 30;
             max-width: 520px; max-height: calc(100dvh - 58px); overflow-y: auto;
-            margin: 10px auto; padding: 14px 18px; border-radius: 16px;
-            background: var(--panel); border: 1px solid var(--border); text-align: center;
-            touch-action: pan-y;
+            margin: 52px auto 12px; padding: 14px 18px; border-radius: 18px;
+            background: var(--panel); border: 1px solid rgba(56, 189, 248, 0.36);
+            box-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.8);
+            text-align: center; touch-action: pan-y;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
         }
         .pair-card h1 { font-size: 17px; margin-bottom: 4px; }
         .pair-card p { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.38; }
         .primary-btn {
-            width: 100%; padding: 12px 16px; border-radius: 10px; border: none;
+            width: 100%; padding: 11px 16px; border-radius: 10px; border: none;
             background: linear-gradient(135deg, #0284c7, #38bdf8); color: #030712;
             font-size: 13.5px; font-weight: 800; cursor: pointer; margin-bottom: 8px;
         }
@@ -74,110 +82,227 @@
             background: rgba(15, 23, 42, 0.9); color: #bae6fd;
             font-size: 12.5px; font-weight: 700; cursor: pointer; margin-bottom: 8px;
         }
-        .device-list { display: flex; flex-direction: column; gap: 7px; margin: 10px 0 12px; text-align: left; }
+        .device-list { display: flex; flex-direction: column; gap: 7px; margin: 10px 0 10px; text-align: left; }
         .device-btn {
             width: 100%; display: flex; align-items: center; justify-content: space-between;
-            padding: 11px 13px; border-radius: 11px;
+            padding: 10px 13px; border-radius: 11px;
             border: 1px solid rgba(74, 222, 128, 0.42);
             background: rgba(6, 30, 26, 0.85); color: #ecfdf5;
             font-size: 13px; font-weight: 700; cursor: pointer;
         }
         .device-btn small { font-size: 10.5px; color: #86efac; font-weight: 600; }
         .pair-err { margin-top: 8px; font-size: 12px; color: #fca5a5; line-height: 1.4; }
-        .pair-note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.45; text-align: left; }
+        .pair-note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.42; text-align: left; }
 
+        /* FULL-SCREEN MOBILE-STYLE CONTROLLER OVERLAY */
         .pad-deck {
-            display: grid; grid-template-columns: auto 1fr auto;
-            gap: 12px; align-items: center;
-            height: calc(100dvh - 48px); padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
-        }
-        .pad-deck.left-handed .zone-col:first-child { order: 3; }
-        .pad-deck.left-handed .center-col { order: 2; }
-        .pad-deck.left-handed .zone-col:last-child { order: 1; }
-        .zone-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
-        .center-col { display: flex; flex-direction: column; gap: 8px; height: 100%; justify-content: space-between; min-width: 0; }
-        .center-util-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
-
-        .stick-base {
-            position: relative;
-            width: calc(140px * var(--btn-scale)); height: calc(140px * var(--btn-scale));
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(30, 41, 59, 0.85), rgba(2, 6, 23, 0.94));
-            border: 2px solid rgba(56, 189, 248, 0.55);
-            display: flex; align-items: center; justify-content: center;
-        }
-        .stick-knob {
-            width: calc(58px * var(--btn-scale)); height: calc(58px * var(--btn-scale));
-            border-radius: 50%;
-            background: linear-gradient(135deg, #38bdf8, #0284c7);
-            box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+            position: fixed; inset: 0; z-index: 10;
             pointer-events: none;
         }
+
+        /* Full-screen camera look surface behind every control */
+        .look-pad-full {
+            position: fixed; inset: 0; z-index: 1;
+            pointer-events: auto;
+            display: flex; align-items: center; justify-content: center;
+            background:
+                radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.06) 0%, transparent 48%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 44px 44px, 44px 44px;
+        }
+        .look-hint {
+            text-align: center; pointer-events: none;
+            color: rgba(203, 213, 225, 0.42);
+            font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+            transition: opacity 0.25s ease;
+        }
+        .look-hint small {
+            display: block; margin-top: 4px;
+            font-size: 10px; font-weight: 500; letter-spacing: 0.04em; text-transform: none;
+            color: rgba(148, 163, 184, 0.36);
+        }
+        .look-pad-full.dragging .look-hint { opacity: 0.14; }
+        .look-ripple {
+            position: fixed; z-index: 2; pointer-events: none;
+            width: 58px; height: 58px; border-radius: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            border: 1.5px solid rgba(125, 211, 252, 0.65);
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.22), transparent 70%);
+            opacity: 0; transition: opacity 0.12s ease;
+        }
+        .look-ripple.active { opacity: 1; }
+
+        /* Corner utility buttons (VIEW + PAUSE, matches real mobile interface) */
+        .bt-corner-utils {
+            position: fixed;
+            top: max(50px, calc(env(safe-area-inset-top) + 46px));
+            right: max(16px, env(safe-area-inset-right));
+            z-index: 25; display: flex; gap: 8px;
+            pointer-events: auto;
+        }
+        .bt-view-btn {
+            padding: 8px 14px; border-radius: 999px;
+            background: rgba(8, 13, 25, 0.58);
+            border: 1.5px solid rgba(255, 255, 255, 0.26);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            color: #f8fafc; font-size: 11px; font-weight: 800; letter-spacing: 0.10em;
+            cursor: pointer;
+        }
+        .bt-view-btn:active { transform: scale(0.93); filter: brightness(1.25); }
+
+        /* Left Frosted Analog Joystick (matches styles/main.css) */
+        .touch-joystick {
+            pointer-events: auto;
+            position: fixed;
+            left: max(22px, calc(env(safe-area-inset-left) + 16px));
+            bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
+            z-index: 25;
+            width: calc(134px * var(--btn-scale)); height: calc(134px * var(--btn-scale));
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, rgba(8, 14, 26, 0.52) 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.24);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+            display: flex; align-items: center; justify-content: center;
+            transition: border-color 0.12s ease, box-shadow 0.14s ease;
+        }
+        .touch-joystick.active {
+            border-color: rgba(125, 211, 252, 0.78);
+            box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.65), 0 0 18px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+        }
+        .touch-joystick.sprinting {
+            border-color: rgba(74, 222, 128, 0.92);
+            box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.65), 0 0 24px rgba(52, 211, 153, 0.52), inset 0 0 16px rgba(52, 211, 153, 0.18);
+        }
+        .touch-joystick-knob {
+            width: calc(56px * var(--btn-scale)); height: calc(56px * var(--btn-scale));
+            border-radius: 50%; pointer-events: none;
+            background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.96), rgba(167, 243, 208, 0.78) 55%, rgba(56, 189, 248, 0.72) 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 8px 22px rgba(56, 189, 248, 0.35);
+        }
+
+        /* Optional D-Pad (same anchor as joystick) */
         .dpad-grid {
-            display: grid; grid-template-columns: repeat(3, calc(46px * var(--btn-scale)));
-            grid-template-rows: repeat(3, calc(46px * var(--btn-scale))); gap: 4px;
+            pointer-events: auto;
+            position: fixed;
+            left: max(20px, calc(env(safe-area-inset-left) + 14px));
+            bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+            z-index: 25;
+            display: grid;
+            grid-template-columns: repeat(3, calc(46px * var(--btn-scale)));
+            grid-template-rows: repeat(3, calc(46px * var(--btn-scale)));
+            gap: 4px;
         }
         .dpad-btn {
-            border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.55);
-            background: rgba(15, 23, 42, 0.92); color: #e0f2fe; font-size: 18px; font-weight: 800;
+            border-radius: 11px; border: 1.5px solid rgba(255, 255, 255, 0.24);
+            background: rgba(8, 13, 25, 0.58); color: #e0f2fe;
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            font-size: 17px; font-weight: 800;
         }
-        .dpad-btn.active { background: rgba(56, 189, 248, 0.35); }
+        .dpad-btn.active { background: rgba(56, 189, 248, 0.38); border-color: #7dd3fc; }
 
-        .look-pad {
-            flex: 1; min-height: 76px; border-radius: 14px;
-            border: 1px dashed rgba(148, 163, 184, 0.45);
-            background: rgba(15, 23, 42, 0.52);
-            display: flex; align-items: center; justify-content: center;
-            text-align: center; color: #94a3b8; font-size: 11.5px; line-height: 1.4;
+        /* Exact 3x2 Frosted 2-Line Gravity Pad (matches mobile game!) */
+        .touch-grav-pad {
+            pointer-events: auto;
+            position: fixed;
+            right: max(128px, calc(env(safe-area-inset-right) + 122px));
+            bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
+            z-index: 25;
+            display: grid;
+            grid-template-columns: repeat(3, calc(54px * var(--btn-scale)));
+            grid-template-rows: repeat(2, calc(48px * var(--btn-scale)));
+            gap: 6px; padding: 6px; border-radius: 20px;
+            background: rgba(8, 13, 25, 0.56);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
-        .grav-grid {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+        .touch-gbtn {
+            pointer-events: auto;
+            border-radius: 13px;
+            background: rgba(255, 255, 255, 0.055);
+            border: 1px solid color-mix(in srgb, var(--gc, #7dd3fc) 44%, rgba(255, 255, 255, 0.10));
+            color: var(--gc, #e2e8f0);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 2px; line-height: 1; padding: 0;
+            transition: transform 0.08s ease, background 0.1s ease, filter 0.1s ease;
         }
-        .grav-pad-btn {
-            padding: 10px 6px; border-radius: 10px;
-            border: 1px solid rgba(148, 163, 184, 0.38);
-            background: rgba(15, 23, 42, 0.92); color: #f8fafc;
-            font-size: 11.5px; font-weight: 800;
+        .touch-gbtn span { font-size: calc(15px * var(--btn-scale)); font-weight: 800; line-height: 1; }
+        .touch-gbtn small { font-size: calc(7.5px * var(--btn-scale)); font-weight: 700; letter-spacing: 0.04em; opacity: 0.88; line-height: 1; }
+        .touch-gbtn.tap-flash { transform: scale(0.89); filter: brightness(1.28); }
+        .touch-gbtn.active {
+            background: color-mix(in srgb, var(--gc, #7dd3fc) 88%, #ffffff);
+            border-color: #ffffff; color: #040914;
+            box-shadow: 0 0 16px color-mix(in srgb, var(--gc, #7dd3fc) 65%, transparent);
         }
-        .grav-pad-btn[data-bit="1"] { border-color: #facc15; color: #fef08a; }
-        .grav-pad-btn[data-bit="3"] { border-color: #38bdf8; color: #bae6fd; }
-        .grav-pad-btn[data-bit="4"] { border-color: #c084fc; color: #e9d5ff; }
-        .grav-pad-btn[data-bit="5"] { border-color: #f87171; color: #fecaca; }
-        .grav-pad-btn[data-bit="6"] { border-color: #4ade80; color: #bbf7d0; }
-        .grav-pad-btn[data-bit="7"] { border-color: #f8fafc; color: #f8fafc; }
-        .grav-pad-btn.active { filter: brightness(1.35); transform: scale(0.96); }
 
-        .action-row { display: flex; gap: 10px; align-items: center; }
-        .ctrl-btn {
-            border-radius: 50%; border: 2px solid rgba(56, 189, 248, 0.65);
-            font-weight: 900; color: #f8fafc; text-align: center;
-            background: radial-gradient(circle, rgba(14, 165, 233, 0.4), rgba(15, 23, 42, 0.95));
-        }
-        .btn-jump {
+        /* Big Frosted JUMP Button (no ACTION button — matches mobile UI!) */
+        .touch-btn-jump {
+            pointer-events: auto;
+            position: fixed;
+            right: max(18px, calc(env(safe-area-inset-right) + 14px));
+            bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
+            z-index: 25;
             width: calc(96px * var(--btn-scale)); height: calc(96px * var(--btn-scale));
-            font-size: 16px; border-color: #4ade80;
-            background: radial-gradient(circle, rgba(34, 197, 94, 0.45), rgba(5, 46, 22, 0.95));
+            border-radius: 50%;
+            background: linear-gradient(145deg, rgba(167, 243, 208, 0.28), rgba(56, 189, 248, 0.24));
+            border: 1.5px solid rgba(255, 255, 255, 0.36);
+            color: #f8fafc;
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+            font-size: calc(15px * var(--btn-scale)); font-weight: 900; letter-spacing: 0.12em;
+            transition: transform 0.08s ease, filter 0.08s ease, box-shadow 0.08s ease;
         }
-        .btn-shift {
-            width: calc(68px * var(--btn-scale)); height: calc(68px * var(--btn-scale));
-            font-size: 11px; border-color: #fbbf24;
+        .touch-btn-jump.pressed {
+            transform: scale(0.91); filter: brightness(1.25);
+            border-color: #ffffff;
+            box-shadow: 0 0 26px rgba(56, 189, 248, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.44);
         }
-        .ctrl-btn.pressed { transform: scale(0.92); filter: brightness(1.3); }
 
-        @media (orientation: portrait) {
-            .pad-deck {
-                grid-template-columns: 1fr 1fr;
-                grid-template-rows: 1fr auto;
-            }
-            .center-col { grid-column: 1 / -1; grid-row: 1; }
-            .zone-col { grid-row: 2; }
-            .pad-deck.left-handed .zone-col:first-child { order: 0; grid-column: 2; }
-            .pad-deck.left-handed .zone-col:last-child { order: 0; grid-column: 1; }
+        /* Left-handed layout flips Joystick <-> Jump + Gravity Pad */
+        .pad-deck.left-handed .touch-joystick,
+        .pad-deck.left-handed .dpad-grid {
+            left: auto; right: max(20px, calc(env(safe-area-inset-right) + 14px));
         }
+        .pad-deck.left-handed .touch-btn-jump {
+            right: auto; left: max(18px, calc(env(safe-area-inset-left) + 14px));
+        }
+        .pad-deck.left-handed .touch-grav-pad {
+            right: auto; left: max(128px, calc(env(safe-area-inset-left) + 122px));
+        }
+        .pad-deck.left-handed .bt-corner-utils {
+            right: auto; left: max(16px, env(safe-area-inset-left));
+        }
+
+        /* Portrait stacking (matches mobile game — zero overlap!) */
+        @media (max-width: 520px) {
+            .top-bar { flex-wrap: wrap; justify-content: space-between; gap: 4px; padding-bottom: 6px; }
+            .brand { font-size: 10.5px; }
+            .status-pill { max-width: 56vw; font-size: 10px; }
+            .bt-corner-utils { top: max(74px, calc(env(safe-area-inset-top) + 70px)); }
+        }
+        @media (orientation: portrait) {
+            .touch-btn-jump {
+                width: calc(102px * var(--btn-scale)); height: calc(102px * var(--btn-scale));
+                font-size: calc(16px * var(--btn-scale));
+            }
+            .touch-grav-pad {
+                right: 50%; transform: translateX(50%);
+                bottom: max(172px, calc(env(safe-area-inset-bottom) + 162px));
+            }
+            .pad-deck.left-handed .touch-grav-pad {
+                left: 50%; right: auto; transform: translateX(-50%);
+            }
+        }
+
+        /* Settings drawer */
         .settings-drawer {
-            position: fixed; right: 12px; top: 48px; z-index: 30;
+            position: fixed; right: 12px; top: 44px; z-index: 50;
             width: min(280px, 90vw); padding: 14px; border-radius: 14px;
-            background: rgba(7, 13, 28, 0.98); border: 1px solid var(--border);
+            background: rgba(7, 13, 28, 0.96); border: 1px solid rgba(56, 189, 248, 0.35);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             display: flex; flex-direction: column; gap: 10px; font-size: 12.5px;
         }
         .drawer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -191,7 +316,7 @@
             <span id="bt-status-text">Initializing...</span>
         </div>
         <div class="bar-actions">
-            <button id="btn-bt-game" class="mini-btn" type="button">Back to Game</button>
+            <button id="btn-bt-game" class="mini-btn" type="button">Game</button>
             <button id="btn-bt-settings" class="mini-btn" type="button">Options</button>
             <button id="btn-bt-disconnect" class="mini-btn danger hidden" type="button">Disconnect</button>
         </div>
@@ -214,47 +339,48 @@
     </section>
 
     <main id="bt-pad-deck" class="pad-deck hidden">
-        <div class="zone-col">
-            <div id="stick-wrap" class="stick-base">
-                <div id="stick-knob" class="stick-knob"></div>
+        <!-- Full-screen drag area behind every button rotates the PC camera -->
+        <div id="look-pad" class="look-pad-full" aria-label="Full-Screen Camera Swipe Pad">
+            <div class="look-hint">
+                Drag Anywhere to Look
+                <small>Camera Touch Pad • Push Stick to Edge to Sprint</small>
             </div>
-            <div id="dpad-wrap" class="dpad-grid hidden">
-                <div></div><button class="dpad-btn" data-dir="up" type="button">▲</button><div></div>
-                <button class="dpad-btn" data-dir="left" type="button">◀</button><div></div><button class="dpad-btn" data-dir="right" type="button">▶</button>
-                <div></div><button class="dpad-btn" data-dir="down" type="button">▼</button><div></div>
-            </div>
+        </div>
+        <div id="look-ripple" class="look-ripple" aria-hidden="true"></div>
+
+        <!-- Corner utility pills (matches mobile VIEW button) -->
+        <div class="bt-corner-utils">
+            <button id="bt-btn-view" class="bt-view-btn" type="button">VIEW</button>
+            <button id="bt-btn-pause" class="bt-view-btn" type="button">PAUSE</button>
         </div>
 
-        <div class="center-col">
-            <div class="center-util-row">
-                <button id="bt-btn-view" class="mini-btn" type="button">1st/3rd View</button>
-                <button id="bt-btn-pause" class="mini-btn" type="button">Pause</button>
-                <button id="bt-btn-mode-pad" class="mini-btn" type="button">Stick / D-Pad</button>
-            </div>
-            <div id="look-pad" class="look-pad">
-                <span>Drag here to rotate PC Camera<br /><small>(Right Stick Look Pad)</small></span>
-            </div>
-            <div class="grav-grid" aria-label="6-Axis Gravity Controls">
-                <button class="grav-pad-btn" data-bit="1" type="button">↓ DOWN</button>
-                <button class="grav-pad-btn" data-bit="3" type="button">↑ UP</button>
-                <button class="grav-pad-btn" data-bit="4" type="button">← LEFT</button>
-                <button class="grav-pad-btn" data-bit="5" type="button">→ RIGHT</button>
-                <button class="grav-pad-btn" data-bit="6" type="button">▲ FWD</button>
-                <button class="grav-pad-btn" data-bit="7" type="button">▼ BACK</button>
-            </div>
+        <!-- Bottom-left Move Joystick (or D-Pad) -->
+        <div id="stick-wrap" class="touch-joystick" aria-label="Move Joystick">
+            <div id="stick-knob" class="touch-joystick-knob"></div>
+        </div>
+        <div id="dpad-wrap" class="dpad-grid hidden">
+            <div></div><button class="dpad-btn" data-dir="up" type="button">▲</button><div></div>
+            <button class="dpad-btn" data-dir="left" type="button">◀</button><div></div><button class="dpad-btn" data-dir="right" type="button">▶</button>
+            <div></div><button class="dpad-btn" data-dir="down" type="button">▼</button><div></div>
         </div>
 
-        <div class="zone-col">
-            <div class="action-row">
-                <button id="bt-btn-action" class="ctrl-btn btn-shift" type="button">ACTION</button>
-                <button id="bt-btn-jump" class="ctrl-btn btn-jump" type="button">JUMP</button>
-            </div>
+        <!-- Exact mobile 3x2 2-line Gravity Pad -->
+        <div class="touch-grav-pad" role="group" aria-label="Gravity Direction Pad">
+            <button type="button" class="touch-gbtn" data-bit="3" style="--gc:#38bdf8" title="Up / Flip 180°"><span>↑</span><small>FLIP</small></button>
+            <button type="button" class="touch-gbtn" data-bit="6" style="--gc:#4ade80" title="Forward Wall"><span>▲</span><small>FWD</small></button>
+            <button type="button" class="touch-gbtn" data-bit="4" style="--gc:#c084fc" title="Left Wall"><span>←</span><small>LEFT</small></button>
+            <button type="button" class="touch-gbtn" data-bit="1" style="--gc:#facc15" title="Reset Down"><span>↓</span><small>DOWN</small></button>
+            <button type="button" class="touch-gbtn" data-bit="5" style="--gc:#f87171" title="Right Wall"><span>→</span><small>RIGHT</small></button>
+            <button type="button" class="touch-gbtn" data-bit="7" style="--gc:#f8fafc" title="Back Wall"><span>▼</span><small>BACK</small></button>
         </div>
+
+        <!-- Bottom-right JUMP button (ACTION button removed for clean mobile feel) -->
+        <button id="bt-btn-jump" class="touch-btn-jump" type="button" aria-label="Jump">JUMP</button>
     </main>
 
     <aside id="bt-settings-drawer" class="settings-drawer hidden">
         <div class="drawer-row">
-            <span>Input Type</span>
+            <span>Move Control</span>
             <button id="opt-input-mode" class="mini-btn active" type="button">Analog Stick</button>
         </div>
         <div class="drawer-row">
@@ -262,7 +388,7 @@
             <button id="opt-left-handed" class="mini-btn" type="button">Off</button>
         </div>
         <div class="drawer-row">
-            <span>Camera Touch Pad</span>
+            <span>Full-Screen Look</span>
             <button id="opt-look-pad" class="mini-btn active" type="button">Enabled</button>
         </div>
         <div class="drawer-row">

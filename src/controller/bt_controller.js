@@ -1,10 +1,11 @@
 /**
  * Client UI controller for Android native Bluetooth HID Gamepad mode (bt_controller.html).
- * Communicates directly with window.AndroidBtGamepad (BtGamepadBridge.java) — zero Wi-Fi/servers.
+ * Styled to match the game's mobile touch interface with full-screen camera swipe look
+ * and no ACTION button (kept reserved on bit 10 in BtGamepadBridge.java for future use).
  *
  * Button bitmask matches BtGamepadBridge.java & GamepadReceiver.js:
  *   0: Jump | 1: DOWN | 2: View | 3: UP | 4: LEFT | 5: RIGHT | 6: FWD | 7: BACK
- *   8: Sprint | 9: Pause | 10: Action
+ *   8: Sprint | 9: Pause
  */
 const bridge = window.AndroidBtGamepad || null;
 
@@ -26,11 +27,10 @@ const el = {
     stickKnob: document.getElementById('stick-knob'),
     dpadWrap: document.getElementById('dpad-wrap'),
     lookPad: document.getElementById('look-pad'),
+    lookRipple: document.getElementById('look-ripple'),
     btnJump: document.getElementById('bt-btn-jump'),
-    btnAction: document.getElementById('bt-btn-action'),
     btnView: document.getElementById('bt-btn-view'),
     btnPause: document.getElementById('bt-btn-pause'),
-    btnPadMode: document.getElementById('bt-btn-mode-pad'),
     optInputMode: document.getElementById('opt-input-mode'),
     optLeftHanded: document.getElementById('opt-left-handed'),
     optLookPad: document.getElementById('opt-look-pad'),
@@ -40,10 +40,10 @@ const el = {
 const prefs = loadPrefs();
 const state = {
     buttons: 0,
-    moveX: 0, // -1..1
-    moveY: 0, // -1..1
-    lookX: 0, // -1..1
-    lookY: 0, // -1..1
+    moveX: 0,
+    moveY: 0,
+    lookX: 0,
+    lookY: 0,
 };
 
 function loadPrefs() {
@@ -79,7 +79,8 @@ function applyPrefs() {
     el.optLeftHanded.textContent = prefs.leftHanded ? 'On' : 'Off';
     el.optLeftHanded.classList.toggle('active', prefs.leftHanded);
 
-    el.lookPad.classList.toggle('hidden', !prefs.lookEnabled);
+    el.lookPad.style.pointerEvents = prefs.lookEnabled ? 'auto' : 'none';
+    el.lookPad.querySelector('.look-hint')?.classList.toggle('hidden', !prefs.lookEnabled);
     el.optLookPad.textContent = prefs.lookEnabled ? 'Enabled' : 'Disabled';
     el.optLookPad.classList.toggle('active', prefs.lookEnabled);
 
@@ -218,25 +219,21 @@ function applyStatus(status) {
 window.__onBtGamepadStatus = (status) => applyStatus(status);
 
 // Navigation & pairing actions
-el.btnGame.addEventListener('click', () => {
+el.btnGame.addEventListener('click', (e) => {
+    e.stopPropagation();
     try { bridge?.stop(); } catch { /* ignore */ }
     window.location.href = './index.html';
 });
 el.btnEnable.addEventListener('click', () => bridge?.requestEnableBluetooth());
-el.btnDiscoverable.addEventListener('click', () => {
-    buzz(12);
-    bridge?.requestDiscoverable();
-});
-el.btnRefresh.addEventListener('click', () => {
-    bridge?.start();
-    renderDevices();
-});
-el.btnDisconnect.addEventListener('click', () => {
+el.btnDiscoverable.addEventListener('click', () => { buzz(12); bridge?.requestDiscoverable(); });
+el.btnRefresh.addEventListener('click', () => { bridge?.start(); renderDevices(); });
+el.btnDisconnect.addEventListener('click', (e) => {
+    e.stopPropagation();
     state.buttons = 0; state.moveX = 0; state.moveY = 0; state.lookX = 0; state.lookY = 0;
     bridge?.disconnectHost();
 });
 
-// Analog Stick
+// Analog Stick (with sprint ring glow matching mobile UI)
 let stickPtr = null;
 function updateStick(clientX, clientY) {
     const rect = el.stickWrap.getBoundingClientRect();
@@ -250,16 +247,21 @@ function updateStick(clientX, clientY) {
     el.stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
     state.moveX = maxR > 0 ? dx / maxR : 0;
     state.moveY = maxR > 0 ? dy / maxR : 0;
+    const mag = Math.hypot(state.moveX, state.moveY);
+    el.stickWrap.classList.toggle('active', mag > 0.08);
+    el.stickWrap.classList.toggle('sprinting', mag > 0.88);
     pushState();
 }
 function resetStick() {
     stickPtr = null;
     el.stickKnob.style.transform = 'translate(0px, 0px)';
+    el.stickWrap.classList.remove('active', 'sprinting');
     state.moveX = 0; state.moveY = 0;
     pushState(true);
 }
 el.stickWrap.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    e.stopPropagation();
     stickPtr = e.pointerId;
     el.stickWrap.setPointerCapture(e.pointerId);
     updateStick(e.clientX, e.clientY);
@@ -268,7 +270,7 @@ el.stickWrap.addEventListener('pointermove', (e) => { if (e.pointerId === stickP
 el.stickWrap.addEventListener('pointerup', (e) => { if (e.pointerId === stickPtr) resetStick(); });
 el.stickWrap.addEventListener('pointercancel', resetStick);
 
-// D-Pad
+// Optional D-Pad
 const dpadActive = new Set();
 function syncDpad() {
     state.moveX = (dpadActive.has('right') ? 1 : 0) - (dpadActive.has('left') ? 1 : 0);
@@ -278,7 +280,7 @@ function syncDpad() {
 document.querySelectorAll('.dpad-btn').forEach((btn) => {
     const dir = btn.dataset.dir;
     btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
+        e.preventDefault(); e.stopPropagation();
         btn.classList.add('active');
         dpadActive.add(dir);
         buzz(8);
@@ -289,17 +291,26 @@ document.querySelectorAll('.dpad-btn').forEach((btn) => {
     btn.addEventListener('pointercancel', rel);
 });
 
-// Camera Look Pad -> Right Stick (Z / Rz velocity)
+// Full-Screen Camera Swipe Look (works anywhere across open screen!)
 let lookPtr = null;
 let lookLastX = 0;
 let lookLastY = 0;
 let lookDecayTimer = null;
+function showRipple(x, y, on) {
+    if (!el.lookRipple) return;
+    el.lookRipple.style.left = `${x}px`;
+    el.lookRipple.style.top = `${y}px`;
+    el.lookRipple.classList.toggle('active', on);
+}
 el.lookPad.addEventListener('pointerdown', (e) => {
+    if (!prefs.lookEnabled) return;
     e.preventDefault();
     lookPtr = e.pointerId;
     lookLastX = e.clientX;
     lookLastY = e.clientY;
-    el.lookPad.setPointerCapture(e.pointerId);
+    el.lookPad.classList.add('dragging');
+    showRipple(e.clientX, e.clientY, true);
+    try { el.lookPad.setPointerCapture(e.pointerId); } catch { /* ignore */ }
 });
 el.lookPad.addEventListener('pointermove', (e) => {
     if (e.pointerId !== lookPtr) return;
@@ -307,8 +318,9 @@ el.lookPad.addEventListener('pointermove', (e) => {
     const dy = e.clientY - lookLastY;
     lookLastX = e.clientX;
     lookLastY = e.clientY;
-    state.lookX = Math.max(-1, Math.min(1, dx / 18));
-    state.lookY = Math.max(-1, Math.min(1, dy / 18));
+    showRipple(e.clientX, e.clientY, true);
+    state.lookX = Math.max(-1, Math.min(1, dx / 15));
+    state.lookY = Math.max(-1, Math.min(1, dy / 15));
     pushState();
     clearTimeout(lookDecayTimer);
     lookDecayTimer = setTimeout(() => { state.lookX = 0; state.lookY = 0; pushState(true); }, 45);
@@ -316,40 +328,49 @@ el.lookPad.addEventListener('pointermove', (e) => {
 const resetLook = () => {
     lookPtr = null;
     clearTimeout(lookDecayTimer);
+    el.lookPad.classList.remove('dragging');
+    showRipple(0, 0, false);
     state.lookX = 0; state.lookY = 0;
     pushState(true);
 };
 el.lookPad.addEventListener('pointerup', resetLook);
 el.lookPad.addEventListener('pointercancel', resetLook);
 
-// Buttons
+// JUMP button (ACTION button removed)
 el.btnJump.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); el.btnJump.classList.add('pressed'); buzz(14); setBit(0, true);
+    e.preventDefault(); e.stopPropagation();
+    el.btnJump.classList.add('pressed'); buzz(14); setBit(0, true);
 });
 const relJump = () => { el.btnJump.classList.remove('pressed'); setBit(0, false); };
 el.btnJump.addEventListener('pointerup', relJump);
 el.btnJump.addEventListener('pointercancel', relJump);
 
-el.btnAction.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); el.btnAction.classList.add('pressed'); buzz(14); setBit(10, true);
-});
-const relAction = () => { el.btnAction.classList.remove('pressed'); setBit(10, false); };
-el.btnAction.addEventListener('pointerup', relAction);
-el.btnAction.addEventListener('pointercancel', relAction);
-
-document.querySelectorAll('.grav-pad-btn').forEach((btn) => {
+// 6-Axis Gravity Pad (highlights active direction just like mobile UI)
+const gravBtns = document.querySelectorAll('.touch-gbtn');
+gravBtns.forEach((btn) => {
     const bit = Number(btn.dataset.bit);
     btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault(); btn.classList.add('active'); buzz(14); pulseBit(bit, 120);
-        setTimeout(() => btn.classList.remove('active'), 120);
+        e.preventDefault(); e.stopPropagation();
+        gravBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active', 'tap-flash');
+        buzz(14);
+        pulseBit(bit, 120);
+        setTimeout(() => btn.classList.remove('tap-flash'), 120);
     });
 });
-el.btnView.addEventListener('click', () => { buzz(10); pulseBit(2, 120); });
-el.btnPause.addEventListener('click', () => { buzz(10); pulseBit(9, 120); });
+// Highlight default DOWN on start
+document.querySelector('.touch-gbtn[data-bit="1"]')?.classList.add('active');
+
+// Corner VIEW & PAUSE pills
+el.btnView.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); buzz(10); pulseBit(2, 120);
+});
+el.btnPause.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); buzz(10); pulseBit(9, 120);
+});
 
 // Options drawer
-el.btnPadMode.addEventListener('click', () => { prefs.inputMode = prefs.inputMode === 'STICK' ? 'DPAD' : 'STICK'; savePrefs(); applyPrefs(); });
-el.btnSettings.addEventListener('click', () => el.drawer.classList.toggle('hidden'));
+el.btnSettings.addEventListener('click', (e) => { e.stopPropagation(); el.drawer.classList.toggle('hidden'); });
 el.optInputMode.addEventListener('click', () => { prefs.inputMode = prefs.inputMode === 'STICK' ? 'DPAD' : 'STICK'; savePrefs(); applyPrefs(); });
 el.optLeftHanded.addEventListener('click', () => { prefs.leftHanded = !prefs.leftHanded; savePrefs(); applyPrefs(); });
 el.optLookPad.addEventListener('click', () => { prefs.lookEnabled = !prefs.lookEnabled; savePrefs(); applyPrefs(); });
