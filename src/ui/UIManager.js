@@ -183,6 +183,14 @@ export class UIManager {
         document.getElementById('btn-phone-regenerate')?.addEventListener('click', () => this.handlers.onRegeneratePhonePair());
         document.getElementById('btn-phone-disconnect')?.addEventListener('click', () => this.handlers.onDisconnectPhone());
         document.getElementById('btn-phone-back')?.addEventListener('click', () => this.handlers.onClosePhonePair());
+        const btBanner = document.getElementById('phone-bt-banner');
+        const btBtn = document.getElementById('btn-open-bt-gamepad');
+        if (window.AndroidBtGamepad && btBanner && btBtn) {
+            btBanner.classList.remove('hidden');
+            btBtn.addEventListener('click', () => {
+                window.location.href = './bt_controller.html';
+            });
+        }
         document.getElementById('btn-account')?.addEventListener('click', () => this.handlers.onOpenAccount());
         document.getElementById('menu-account-chip')?.addEventListener('click', () => this.handlers.onOpenAccount());
         this.el.btnMenuLogout?.addEventListener('click', () => this.handlers.onLogout());

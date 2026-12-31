@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>GRAVITY SHIFT • Bluetooth Controller</title>
+    <link rel="icon" type="image/png" href="./assets/icon.png" />
+    <style>
+        :root {
+            --bg: #030712;
+            --panel: rgba(12, 20, 38, 0.94);
+            --border: rgba(56, 189, 248, 0.38);
+            --accent: #38bdf8;
+            --ok: #4ade80;
+            --warn: #fbbf24;
+            --danger: #f87171;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --btn-scale: 1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+        html, body {
+            width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+            background: radial-gradient(circle at top, #0f172a 0%, #030712 72%);
+            color: var(--text);
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        }
+        .hidden { display: none !important; }
+        .top-bar {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 8px 12px;
+            background: rgba(2, 6, 23, 0.92);
+            border-bottom: 1px solid rgba(56, 189, 248, 0.24);
+            flex-wrap: wrap;
+        }
+        .brand { font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); }
+        .status-pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+            border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.8);
+            color: var(--warn);
+        }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+        .status-pill.connected { border-color: rgba(74, 222, 128, 0.65); color: var(--ok); }
+        .status-pill.connected .status-dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+        .status-pill.offline { border-color: rgba(248, 113, 113, 0.6); color: var(--danger); }
+        .status-pill.offline .status-dot { background: var(--danger); }
+
+        .bar-actions { display: flex; gap: 6px; align-items: center; }
+        .mini-btn {
+            padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(30, 41, 59, 0.88); color: var(--text); font-size: 11px; font-weight: 700;
+            cursor: pointer;
+        }
+        .mini-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
+        .mini-btn.danger { border-color: rgba(248, 113, 113, 0.55); color: #fecaca; background: rgba(127, 29, 29, 0.45); }
+
+        .pair-card {
+            max-width: 440px; max-height: calc(100dvh - 70px); overflow-y: auto;
+            margin: 18px auto; padding: 20px; border-radius: 16px;
+            background: var(--panel); border: 1px solid var(--border); text-align: center;
+            touch-action: pan-y;
+        }
+        .pair-card h1 { font-size: 19px; margin-bottom: 6px; }
+        .pair-card p { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; line-height: 1.45; }
+        .primary-btn {
+            width: 100%; padding: 12px 16px; border-radius: 10px; border: none;
+            background: linear-gradient(135deg, #0284c7, #38bdf8); color: #030712;
+            font-size: 13.5px; font-weight: 800; cursor: pointer; margin-bottom: 8px;
+        }
+        .secondary-btn {
+            width: 100%; padding: 10px 14px; border-radius: 10px;
+            border: 1px solid rgba(56, 189, 248, 0.48);
+            background: rgba(15, 23, 42, 0.9); color: #bae6fd;
+            font-size: 12.5px; font-weight: 700; cursor: pointer; margin-bottom: 8px;
+        }
+        .device-list { display: flex; flex-direction: column; gap: 7px; margin: 10px 0 12px; text-align: left; }
+        .device-btn {
+            width: 100%; display: flex; align-items: center; justify-content: space-between;
+            padding: 11px 13px; border-radius: 11px;
+            border: 1px solid rgba(74, 222, 128, 0.42);
+            background: rgba(6, 30, 26, 0.85); color: #ecfdf5;
+            font-size: 13px; font-weight: 700; cursor: pointer;
+        }
+        .device-btn small { font-size: 10.5px; color: #86efac; font-weight: 600; }
+        .pair-err { margin-top: 8px; font-size: 12px; color: #fca5a5; line-height: 1.4; }
+        .pair-note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.45; text-align: left; }
+
+        .pad-deck {
+            display: grid; grid-template-columns: auto 1fr auto;
+            gap: 12px; align-items: center;
+            height: calc(100dvh - 48px); padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+        }
+        .pad-deck.left-handed .zone-col:first-child { order: 3; }
+        .pad-deck.left-handed .center-col { order: 2; }
+        .pad-deck.left-handed .zone-col:last-child { order: 1; }
+        .zone-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+        .center-col { display: flex; flex-direction: column; gap: 8px; height: 100%; justify-content: space-between; min-width: 0; }
+        .center-util-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+
+        .stick-base {
+            position: relative;
+            width: calc(140px * var(--btn-scale)); height: calc(140px * var(--btn-scale));
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(30, 41, 59, 0.85), rgba(2, 6, 23, 0.94));
+            border: 2px solid rgba(56, 189, 248, 0.55);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .stick-knob {
+            width: calc(58px * var(--btn-scale)); height: calc(58px * var(--btn-scale));
+            border-radius: 50%;
+            background: linear-gradient(135deg, #38bdf8, #0284c7);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+            pointer-events: none;
+        }
+        .dpad-grid {
+            display: grid; grid-template-columns: repeat(3, calc(46px * var(--btn-scale)));
+            grid-template-rows: repeat(3, calc(46px * var(--btn-scale))); gap: 4px;
+        }
+        .dpad-btn {
+            border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.55);
+            background: rgba(15, 23, 42, 0.92); color: #e0f2fe; font-size: 18px; font-weight: 800;
+        }
+        .dpad-btn.active { background: rgba(56, 189, 248, 0.35); }
+
+        .look-pad {
+            flex: 1; min-height: 76px; border-radius: 14px;
+            border: 1px dashed rgba(148, 163, 184, 0.45);
+            background: rgba(15, 23, 42, 0.52);
+            display: flex; align-items: center; justify-content: center;
+            text-align: center; color: #94a3b8; font-size: 11.5px; line-height: 1.4;
+        }
+        .grav-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+        }
+        .grav-pad-btn {
+            padding: 10px 6px; border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.38);
+            background: rgba(15, 23, 42, 0.92); color: #f8fafc;
+            font-size: 11.5px; font-weight: 800;
+        }
+        .grav-pad-btn[data-bit="1"] { border-color: #facc15; color: #fef08a; }
+        .grav-pad-btn[data-bit="3"] { border-color: #38bdf8; color: #bae6fd; }
+        .grav-pad-btn[data-bit="4"] { border-color: #c084fc; color: #e9d5ff; }
+        .grav-pad-btn[data-bit="5"] { border-color: #f87171; color: #fecaca; }
+        .grav-pad-btn[data-bit="6"] { border-color: #4ade80; color: #bbf7d0; }
+        .grav-pad-btn[data-bit="7"] { border-color: #f8fafc; color: #f8fafc; }
+        .grav-pad-btn.active { filter: brightness(1.35); transform: scale(0.96); }
+
+        .action-row { display: flex; gap: 10px; align-items: center; }
+        .ctrl-btn {
+            border-radius: 50%; border: 2px solid rgba(56, 189, 248, 0.65);
+            font-weight: 900; color: #f8fafc; text-align: center;
+            background: radial-gradient(circle, rgba(14, 165, 233, 0.4), rgba(15, 23, 42, 0.95));
+        }
+        .btn-jump {
+            width: calc(96px * var(--btn-scale)); height: calc(96px * var(--btn-scale));
+            font-size: 16px; border-color: #4ade80;
+            background: radial-gradient(circle, rgba(34, 197, 94, 0.45), rgba(5, 46, 22, 0.95));
+        }
+        .btn-shift {
+            width: calc(68px * var(--btn-scale)); height: calc(68px * var(--btn-scale));
+            font-size: 11px; border-color: #fbbf24;
+        }
+        .ctrl-btn.pressed { transform: scale(0.92); filter: brightness(1.3); }
+
+        @media (orientation: portrait) {
+            .pad-deck {
+                grid-template-columns: 1fr 1fr;
+                grid-template-rows: 1fr auto;
+            }
+            .center-col { grid-column: 1 / -1; grid-row: 1; }
+            .zone-col { grid-row: 2; }
+            .pad-deck.left-handed .zone-col:first-child { order: 0; grid-column: 2; }
+            .pad-deck.left-handed .zone-col:last-child { order: 0; grid-column: 1; }
+        }
+        .settings-drawer {
+            position: fixed; right: 12px; top: 48px; z-index: 30;
+            width: min(280px, 90vw); padding: 14px; border-radius: 14px;
+            background: rgba(7, 13, 28, 0.98); border: 1px solid var(--border);
+            display: flex; flex-direction: column; gap: 10px; font-size: 12.5px;
+        }
+        .drawer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    </style>
+</head>
+<body>
+    <header class="top-bar">
+        <div class="brand">GRAVITY SHIFT • BT PAD</div>
+        <div id="bt-status-pill" class="status-pill offline">
+            <span class="status-dot"></span>
+            <span id="bt-status-text">Initializing...</span>
+        </div>
+        <div class="bar-actions">
+            <button id="btn-bt-game" class="mini-btn" type="button">Back to Game</button>
+            <button id="btn-bt-settings" class="mini-btn" type="button">Options</button>
+            <button id="btn-bt-disconnect" class="mini-btn danger hidden" type="button">Disconnect</button>
+        </div>
+    </header>
+
+    <section id="bt-pair-card" class="pair-card">
+        <h1>Bluetooth Controller Mode</h1>
+        <p>Turns this phone into a real wireless Bluetooth gamepad for your PC — <strong>no Wi-Fi, no firewall, no server needed!</strong></p>
+
+        <button id="btn-bt-enable" class="primary-btn hidden" type="button">Enable Bluetooth &amp; Grant Permission</button>
+        <button id="btn-bt-discoverable" class="secondary-btn" type="button">Make Phone Visible (Pair New PC)</button>
+
+        <div id="bt-device-list" class="device-list"></div>
+        <button id="btn-bt-refresh" class="mini-btn" type="button" style="width:100%;padding:9px">Refresh Paired PCs</button>
+
+        <div id="bt-pair-error" class="pair-err hidden"></div>
+        <div class="pair-note">
+            <strong>First time?</strong> Tap <em>Make Phone Visible</em>, then on your PC open <em>Bluetooth &amp; devices → Add device → Bluetooth</em> and pick this phone. Next time just tap your PC name above!<br />
+            Once connected, open <strong>GRAVITY SHIFT</strong> on PC (local or GitHub Pages) and play!
+        </div>
+    </section>
+
+    <main id="bt-pad-deck" class="pad-deck hidden">
+        <div class="zone-col">
+            <div id="stick-wrap" class="stick-base">
+                <div id="stick-knob" class="stick-knob"></div>
+            </div>
+            <div id="dpad-wrap" class="dpad-grid hidden">
+                <div></div><button class="dpad-btn" data-dir="up" type="button">▲</button><div></div>
+                <button class="dpad-btn" data-dir="left" type="button">◀</button><div></div><button class="dpad-btn" data-dir="right" type="button">▶</button>
+                <div></div><button class="dpad-btn" data-dir="down" type="button">▼</button><div></div>
+            </div>
+        </div>
+
+        <div class="center-col">
+            <div class="center-util-row">
+                <button id="bt-btn-view" class="mini-btn" type="button">1st/3rd View</button>
+                <button id="bt-btn-pause" class="mini-btn" type="button">Pause</button>
+                <button id="bt-btn-mode-pad" class="mini-btn" type="button">Stick / D-Pad</button>
+            </div>
+            <div id="look-pad" class="look-pad">
+                <span>Drag here to rotate PC Camera<br /><small>(Right Stick Look Pad)</small></span>
+            </div>
+            <div class="grav-grid" aria-label="6-Axis Gravity Controls">
+                <button class="grav-pad-btn" data-bit="1" type="button">↓ DOWN</button>
+                <button class="grav-pad-btn" data-bit="3" type="button">↑ UP</button>
+                <button class="grav-pad-btn" data-bit="4" type="button">← LEFT</button>
+                <button class="grav-pad-btn" data-bit="5" type="button">→ RIGHT</button>
+                <button class="grav-pad-btn" data-bit="6" type="button">▲ FWD</button>
+                <button class="grav-pad-btn" data-bit="7" type="button">▼ BACK</button>
+            </div>
+        </div>
+
+        <div class="zone-col">
+            <div class="action-row">
+                <button id="bt-btn-action" class="ctrl-btn btn-shift" type="button">ACTION</button>
+                <button id="bt-btn-jump" class="ctrl-btn btn-jump" type="button">JUMP</button>
+            </div>
+        </div>
+    </main>
+
+    <aside id="bt-settings-drawer" class="settings-drawer hidden">
+        <div class="drawer-row">
+            <span>Input Type</span>
+            <button id="opt-input-mode" class="mini-btn active" type="button">Analog Stick</button>
+        </div>
+        <div class="drawer-row">
+            <span>Left-Handed Flip</span>
+            <button id="opt-left-handed" class="mini-btn" type="button">Off</button>
+        </div>
+        <div class="drawer-row">
+            <span>Camera Touch Pad</span>
+            <button id="opt-look-pad" class="mini-btn active" type="button">Enabled</button>
+        </div>
+        <div class="drawer-row">
+            <span>Haptic Vibration</span>
+            <button id="opt-vibrate" class="mini-btn active" type="button">On</button>
+        </div>
+        <div class="drawer-row">
+            <span>Button Size</span>
+            <div style="display:flex;gap:4px">
+                <button class="mini-btn size-opt" data-size="0.85" type="button">SM</button>
+                <button class="mini-btn size-opt active" data-size="1" type="button">MD</button>
+                <button class="mini-btn size-opt" data-size="1.2" type="button">LG</button>
+            </div>
+        </div>
+    </aside>
+
+    <script type="module" src="./src/controller/bt_controller.js"></script>
+</body>
+</html>

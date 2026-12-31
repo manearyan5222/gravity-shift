@@ -3,6 +3,7 @@ package com.aryanmane.gravityshift;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.AssetManager;
@@ -35,6 +36,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     private static final String APP_HOST = "gravityshift.local";
     private WebView webView;
+    private BtGamepadBridge btBridge;
     private boolean isExiting = false;
     private OnBackInvokedCallback backInvokedCallback;
 
@@ -156,6 +158,8 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> exitAppImmediately());
             }
         }, "AndroidBridge");
+        btBridge = new BtGamepadBridge(this, webView);
+        webView.addJavascriptInterface(btBridge, "AndroidBtGamepad");
         setContentView(webView);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             backInvokedCallback = this::exitAppImmediately;
@@ -254,6 +258,9 @@ public class MainActivity extends Activity {
     private void exitAppImmediately() {
         if (isExiting) return;
         isExiting = true;
+        if (btBridge != null) {
+            try { btBridge.stop(); } catch (Throwable ignored) {}
+        }
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (webView != null) {
             try {
@@ -279,6 +286,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (btBridge != null) {
+            btBridge.releaseAllInputs();
+        }
         if (webView != null && !isExiting) {
             webView.evaluateJavascript(
                 "(function(){if(window.__gravityShiftGame&&window.__gravityShiftGame.onAppBackground){window.__gravityShiftGame.onAppBackground();}})()",
@@ -312,7 +322,27 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == BtGamepadBridge.REQ_BT_PERMISSIONS && btBridge != null) {
+            btBridge.onPermissionResult();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (btBridge != null && (requestCode == BtGamepadBridge.REQ_BT_ENABLE || requestCode == BtGamepadBridge.REQ_BT_DISCOVERABLE)) {
+            btBridge.onActivityResult(requestCode);
+        }
+    }
+
+    @Override
     protected void onDestroy() {
+        if (btBridge != null) {
+            btBridge.destroy();
+            btBridge = null;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backInvokedCallback != null) {
             try {
                 getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backInvokedCallback);

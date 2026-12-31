@@ -17,6 +17,7 @@ import { AccountClient } from '../services/AccountClient.js';
 import { MultiplayerClient } from '../multiplayer/MultiplayerClient.js';
 import { PhoneControllerHost } from '../multiplayer/PhoneControllerHost.js';
 import { RemotePlayerManager } from '../multiplayer/RemotePlayerManager.js';
+import { GamepadReceiver } from '../input/GamepadReceiver.js';
 
 /**
  * Top-level game orchestrator: renderer, fixed-step physics loop, input, states, and progression.
@@ -639,6 +640,46 @@ export class GameManager {
                 } else {
                     this.ui.setPhonePairStatus(false, `Ready! Scan QR or enter code ${code} on your phone.`);
                 }
+            },
+            onLook: (dx, dy) => {
+                if (this.state === 'PLAYING') {
+                    this.cameraController.rotate(dx, dy);
+                    if (this.tutorialActive && (Math.abs(dx) + Math.abs(dy) > 12)) {
+                        this.tutorialLooked = true;
+                        this._advanceTutorialIfAction('CAMERA');
+                    }
+                }
+            },
+            onJumpStart: () => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.player.queueJump();
+            },
+            onJumpEnd: () => {
+                if (this.state === 'PLAYING') this.player.releaseJump();
+            },
+            onShift: () => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this._tryActivateSwitch();
+            },
+            onManualGravity: (dirId) => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.triggerManualGravity(dirId);
+            },
+            onView: () => {
+                this.audio.unlock();
+                if (this.state === 'PLAYING') this.toggleCameraViewMode();
+            },
+            onPause: () => {
+                if (this.state === 'PLAYING') this.pauseGame();
+                else if (this.state === 'PAUSED') this.resumeGame();
+            },
+        });
+        this.gamepad = new GamepadReceiver({
+            onConnect: (id) => {
+                this.ui.showBanner(`GAMEPAD CONNECTED: ${String(id).slice(0, 24)}`, '#4ade80', 2.0);
+            },
+            onDisconnect: () => {
+                this.ui.showBanner('GAMEPAD DISCONNECTED', '#fbbf24', 1.6);
             },
             onLook: (dx, dy) => {
                 if (this.state === 'PLAYING') {
@@ -2455,6 +2496,10 @@ export class GameManager {
             return;
         }
 
+        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+            this.gamepad?.poll(dt);
+        }
+
         if (this.state === 'PLAYING') {
             this.levelElapsed += dt;
             if (this.manualShiftCooldown > 0) this.manualShiftCooldown = Math.max(0, this.manualShiftCooldown - dt);
@@ -2483,14 +2528,15 @@ export class GameManager {
                 const solids = this.levelManager.getCollidableSolids();
                 const touchMove = this.touchControls.getMovementState();
                 const phoneMove = this.phoneController.getMovementState();
+                const gpMove = this.gamepad ? this.gamepad.getMovementState() : { analogX: 0, analogY: 0, sprint: false };
                 const combinedInput = {
                     forward: this.input.forward,
                     backward: this.input.backward,
                     left: this.input.left,
                     right: this.input.right,
-                    sprint: this.input.sprint || touchMove.sprint || phoneMove.sprint,
-                    analogX: Math.max(-1, Math.min(1, (touchMove.analogX || 0) + (phoneMove.analogX || 0))),
-                    analogY: Math.max(-1, Math.min(1, (touchMove.analogY || 0) + (phoneMove.analogY || 0))),
+                    sprint: this.input.sprint || touchMove.sprint || phoneMove.sprint || gpMove.sprint,
+                    analogX: Math.max(-1, Math.min(1, (touchMove.analogX || 0) + (phoneMove.analogX || 0) + (gpMove.analogX || 0))),
+                    analogY: Math.max(-1, Math.min(1, (touchMove.analogY || 0) + (phoneMove.analogY || 0) + (gpMove.analogY || 0))),
                 };
 
                 if (combinedInput.forward || combinedInput.backward || combinedInput.left || combinedInput.right || Math.abs(combinedInput.analogX) > 0.15 || Math.abs(combinedInput.analogY) > 0.15) {
