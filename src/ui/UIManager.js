@@ -1175,9 +1175,9 @@ export class UIManager {
         if (this.el.phoneQrBox) {
             this.el.phoneQrBox.textContent = '';
             const box = document.createElement('div');
-            box.style.cssText = 'color:#e2e8f0;font-size:11.5px;line-height:1.48;padding:12px;text-align:center';
+            box.style.cssText = 'color:#0f172a;font-size:11.5px;line-height:1.48;padding:12px;text-align:center;font-weight:600';
             const title = document.createElement('div');
-            title.style.cssText = 'font-weight:800;color:#38bdf8;margin-bottom:6px;letter-spacing:0.04em';
+            title.style.cssText = 'font-weight:800;color:#0369a1;margin-bottom:6px;letter-spacing:0.04em';
             title.textContent = 'STATIC HOST • NO WI-FI RELAY';
             const body = document.createElement('div');
             body.textContent = 'Vercel & GitHub Pages have no backend for Wi-Fi QR. Use your Android APK in Bluetooth Mode directly with this site, or open http://127.0.0.1:8080 for Wi-Fi QR.';
@@ -1187,6 +1187,9 @@ export class UIManager {
         }
         if (this.el.phonePairCode) {
             this.el.phonePairCode.textContent = '------';
+        }
+        if (this.el.phonePairUrl) {
+            this.el.phonePairUrl.textContent = 'Run start_phone_controller.bat (or python serve.py) on PC';
         }
         this.setPhonePairStatus(false, message);
     }
