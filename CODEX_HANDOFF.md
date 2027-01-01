@@ -35,7 +35,9 @@ This document summarizes everything built, changed, verified, and pending so Cod
 | `fd414c1` | Public web portal (GitHub Pages `.nojekyll`, Open Graph, `Fullscreen`), itch.io removal, 3-card Mode Select, `MiniCharacterBubble.js` |
 | `1d302f8` | Phone-as-Controller QR pairing UX fix (`start_phone_controller.bat`, `#phone-server-url`, `renderPhonePairingError`, `GS_HOST=0.0.0.0`) |
 | `45d4d91` | Avatar popups ON + longer + preemption, 6 customizable 3D visor faces (fixed front dome orientation), matching mini-bot, split phone QR/manual tabs |
-| *(latest)* | **Complete 6-Bay Training Bay Tutorial (replaces need for Field Manual):** `TutorialLevel.js` expanded to 6 interactive bays / 8 steps covering 6-axis gravity chamber, `FAST`/`SLOW` zones, all 5 special platforms (+ safety catch floor & recovery bounce pads), all 6 obstacles, all 3 power-ups (+ Magnet demo coins), `HELPER`/`HUNTER` bots, live `Sprinter`/`Acrobat`/`Titan` class switcher in Step 8, and 23 holographic 3D labels (`LevelManager._buildHoloLabels`); docked tutorial card top-left so center 3D view and banners stay clear; SW bumped to `v6`. |
+| `8d42050` | Complete 6-bay Training Bay Tutorial covering all Field Manual mechanics |
+| `5b68bd8` / `ffd7b5d` / `507ad41` | Native Android `BluetoothHidDevice` Gamepad mode (HID handshake fixes, mobile-matched full-screen look UI, `ACTION` removed) + web `GamepadReceiver.js` |
+| *(latest)* | **8 Complex Multi-Phase Puzzle Arenas + Vercel & AWS Amplify configs:** expanded `PuzzleData.js` (4 → 8 arenas via modular `src/levels/PuzzleDataExtra.js`: `Twin Helix`, `Pendulum Vault`, `Mobius Spire`, `Omega Cube`) with 3–4 phases, `phaseRots` rotating drawbridges, `phasePoses` lifts, `FAST`/`SLOW` zones, all 6 hazards, Helper/Hunter bots, safety catch decks, dynamic `mode-puzzle-meta`, lifted mini-bubble above desktop `1 ↓ DOWN` bar, and added `vercel.json`, `.vercelignore`, and `amplify.yml`. SW bumped to `v8`. |
 
 ---
 

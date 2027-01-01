@@ -714,7 +714,7 @@ export class UIManager {
         this.el.hudShiftFill.style.width = `${pct}%`;
     }
 
-    updateAccountUI({ user, progressMap, puzzleProgress, endlessBest }) {
+    updateAccountUI({ user, progressMap, puzzleProgress, puzzleTotal, endlessBest }) {
         if (this.el.menuAccountChip && this.el.menuAccountText) {
             this.el.menuAccountChip.classList.toggle('signed-in', Boolean(user));
             if (user) {
@@ -736,8 +736,10 @@ export class UIManager {
             this.el.modeInfinityMeta.textContent = `Best: ${endlessBest || 0} m`;
         }
         if (this.el.modePuzzleMeta) {
+            const pTotal = puzzleTotal || this.totalPuzzleArenas || 8;
+            this.totalPuzzleArenas = pTotal;
             const pClears = Object.keys(puzzleProgress || {}).length;
-            this.el.modePuzzleMeta.textContent = `4 Arenas • ${pClears}/4 Cleared`;
+            this.el.modePuzzleMeta.textContent = `${pTotal} Arenas • ${pClears}/${pTotal} Cleared`;
         }
     }
 

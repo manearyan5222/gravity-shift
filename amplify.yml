@@ -1,0 +1,28 @@
+version: 1
+frontend:
+  phases:
+    build:
+      commands:
+        - mkdir -p dist/playstore_assets
+        - cp index.html controller.html bt_controller.html manifest.webmanifest service-worker.js dist/
+        - cp -r assets styles src vendor dist/
+        - if [ -f playstore_assets/feature_graphic_1024x500.png ]; then cp playstore_assets/feature_graphic_1024x500.png dist/playstore_assets/; fi
+  artifacts:
+    baseDirectory: dist
+    files:
+      - '**/*'
+  customHeaders:
+    - pattern: '**/*'
+      headers:
+        - key: X-Content-Type-Options
+          value: nosniff
+        - key: X-Frame-Options
+          value: DENY
+        - key: Referrer-Policy
+          value: strict-origin-when-cross-origin
+        - key: Permissions-Policy
+          value: camera=(self), microphone=(), geolocation=()
+    - pattern: 'service-worker.js'
+      headers:
+        - key: Cache-Control
+          value: no-cache, no-store, must-revalidate

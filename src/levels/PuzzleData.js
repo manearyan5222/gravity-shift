@@ -1,5 +1,6 @@
 import { PLATFORM_TYPES } from '../world/PlatformController.js';
 import { OBSTACLE_TYPES } from '../world/ObstacleController.js';
+import { EXTRA_PUZZLE_ARENAS } from './PuzzleDataExtra.js';
 
 /**
  * Compact, deterministic spatial-gravity puzzle arenas for GRAVITY SHIFT mode.
@@ -345,4 +346,5 @@ export const PUZZLE_ARENAS = [
             [0, 1.4, -52.8],
         ],
     },
+    ...EXTRA_PUZZLE_ARENAS,
 ];

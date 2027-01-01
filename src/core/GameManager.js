@@ -875,6 +875,7 @@ export class GameManager {
             user: this.account.user,
             progressMap: this.progress,
             puzzleProgress: this.puzzleProgress,
+            puzzleTotal: this.levelManager.getPuzzleArenaCount(),
             endlessBest: this.endlessBestDistance,
         });
     }
@@ -2110,8 +2111,8 @@ export class GameManager {
         this.ui.updateTutorialCard(null);
         this.remotePlayers.clear();
         const arena = this.levelManager.loadPuzzleArena(index);
-        const pBiomes = ['crystal_mirage', 'amethyst_rift', 'vortex_spire', 'eclipse_crown'];
-        this.environment.setBiome(pBiomes[index % pBiomes.length]);
+        const pBiomes = ['crystal_mirage', 'amethyst_rift', 'vortex_spire', 'eclipse_crown', 'solar_foundry', 'emerald_canopy', 'sovereign_gold', 'ivory_citadel'];
+        this.environment.setBiome(arena.biome || pBiomes[index % pBiomes.length]);
         this.audio.dialogue.onLevelStart();
         this.particles.clear();
         this.environment.setPlayableBounds(this.levelManager.bounds);
