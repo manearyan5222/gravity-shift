@@ -37,6 +37,9 @@ export class PhoneControllerHost {
             window.location.protocol === 'file:'
             || host === 'gravityshift.local'
             || host.endsWith('.github.io')
+            || host.endsWith('.vercel.app')
+            || host.endsWith('.is-a.dev')
+            || host.endsWith('.amplifyapp.com')
             || host.endsWith('.netlify.app')
             || host.endsWith('.pages.dev')
         ) {
@@ -54,7 +57,7 @@ export class PhoneControllerHost {
         this.closeSession();
         if (!this._hasServerEndpoint()) {
             throw new Error(
-                'Phone Controller needs the Gravity Shift server (run "python serve.py" on PC).'
+                'Wi-Fi QR requires the local PC server (static sites like Vercel/GitHub Pages have no WebSocket relay). Use Bluetooth Controller from the APK directly with Vercel, or open http://127.0.0.1:8080 for Wi-Fi QR.'
             );
         }
         let res;

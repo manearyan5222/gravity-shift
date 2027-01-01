@@ -1174,10 +1174,16 @@ export class UIManager {
     renderPhonePairingError(message) {
         if (this.el.phoneQrBox) {
             this.el.phoneQrBox.textContent = '';
-            const span = document.createElement('span');
-            span.style.cssText = 'color:#cbd5e1;font-size:12px;line-height:1.45;padding:14px;display:block;text-align:center';
-            span.textContent = 'Server required for QR pairing. Start start_phone_controller.bat (or python serve.py) on your PC and open http://127.0.0.1:8080.';
-            this.el.phoneQrBox.appendChild(span);
+            const box = document.createElement('div');
+            box.style.cssText = 'color:#e2e8f0;font-size:11.5px;line-height:1.48;padding:12px;text-align:center';
+            const title = document.createElement('div');
+            title.style.cssText = 'font-weight:800;color:#38bdf8;margin-bottom:6px;letter-spacing:0.04em';
+            title.textContent = 'STATIC HOST • NO WI-FI RELAY';
+            const body = document.createElement('div');
+            body.textContent = 'Vercel & GitHub Pages have no backend for Wi-Fi QR. Use your Android APK in Bluetooth Mode directly with this site, or open http://127.0.0.1:8080 for Wi-Fi QR.';
+            box.appendChild(title);
+            box.appendChild(body);
+            this.el.phoneQrBox.appendChild(box);
         }
         if (this.el.phonePairCode) {
             this.el.phonePairCode.textContent = '------';
