@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(btBridge, "AndroidBtGamepad");
         setContentView(webView);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            backInvokedCallback = this::exitAppImmediately;
+            backInvokedCallback = this::handleAndroidBack;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                 backInvokedCallback
@@ -227,13 +227,49 @@ public class MainActivity extends Activity {
         }
     }
 
+    private long lastBackHandledAtMs = 0L;
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
-            exitAppImmediately();
+            handleAndroidBack();
             return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    private void handleAndroidBack() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastBackHandledAtMs < 140L) {
+            return;
+        }
+        lastBackHandledAtMs = now;
+        runOnUiThread(() -> {
+            if (isExiting || webView == null) {
+                exitAppImmediately();
+                return;
+            }
+            String currentUrl = webView.getUrl();
+            if (currentUrl != null && currentUrl.contains("bt_controller.html")) {
+                if (btBridge != null) {
+                    try {
+                        btBridge.releaseAllInputs();
+                        btBridge.stop();
+                    } catch (Throwable ignored) {
+                    }
+                }
+                webView.loadUrl("https://" + APP_HOST + "/index.html");
+                return;
+            }
+            webView.evaluateJavascript(
+                "(function(){ return Boolean(window.__gravityShiftGame && typeof window.__gravityShiftGame.handleBackNavigation === 'function' && window.__gravityShiftGame.handleBackNavigation()); })()",
+                value -> {
+                    if (!"true".equals(value)) {
+                        exitAppImmediately();
+                    }
+                }
+            );
+        });
     }
 
     private void destroyWebView() {
@@ -356,6 +392,6 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        exitAppImmediately();
+        handleAndroidBack();
     }
 }

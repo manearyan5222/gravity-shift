@@ -31,6 +31,7 @@ export class UIManager {
             customize: document.getElementById('screen-customize'),
             settings: document.getElementById('screen-settings'),
             quit: document.getElementById('screen-quit'),
+            exitConfirm: document.getElementById('screen-exit-confirm'),
             hud: document.getElementById('screen-hud'),
             pause: document.getElementById('screen-pause'),
             complete: document.getElementById('screen-complete'),
@@ -218,6 +219,8 @@ export class UIManager {
         });
         document.getElementById('btn-settings-back').addEventListener('click', () => this.handlers.onCloseSettings());
         document.getElementById('btn-quit-return').addEventListener('click', () => this.showScreen('mainMenu'));
+        document.getElementById('btn-exit-yes-stay')?.addEventListener('click', () => this.handlers.onExitConfirmStay?.());
+        document.getElementById('btn-exit-no-quit')?.addEventListener('click', () => this.handlers.onExitConfirmQuit?.());
 
         // Auth tabs & forms
         document.querySelectorAll('.auth-tab').forEach((tab) => {
@@ -1212,6 +1215,46 @@ export class UIManager {
         this.el.btnPhoneDisconnect?.classList.toggle('hidden', !phoneConnected);
         if (this.el.hudPhoneBadge) {
             this.el.hudPhoneBadge.classList.toggle('hidden', !phoneConnected);
+        }
+    }
+
+    getVisibleScreen() {
+        const overlayPriority = ['exitConfirm', 'quit', 'pause', 'complete', 'endlessOver', 'mpResults'];
+        for (const key of overlayPriority) {
+            const node = this.screens[key];
+            if (node && !node.classList.contains('hidden')) {
+                return key;
+            }
+        }
+        for (const [key, node] of Object.entries(this.screens)) {
+            if (key === 'hud') continue;
+            if (node && !node.classList.contains('hidden')) {
+                return key;
+            }
+        }
+        if (this.screens.hud && !this.screens.hud.classList.contains('hidden')) {
+            return 'hud';
+        }
+        return 'mainMenu';
+    }
+
+    showExitConfirm(note = '', shake = false) {
+        this.showScreen('exitConfirm');
+        const noteEl = this.el.exitConfirmNote || document.getElementById('exit-confirm-note');
+        const panelEl = this.el.exitConfirmPanel || document.querySelector('#screen-exit-confirm .exit-wordplay-panel');
+        if (noteEl) {
+            if (note) {
+                noteEl.textContent = note;
+                noteEl.classList.remove('hidden');
+            } else {
+                noteEl.textContent = '';
+                noteEl.classList.add('hidden');
+            }
+        }
+        if (panelEl && shake) {
+            panelEl.classList.remove('wordplay-shake');
+            void panelEl.offsetWidth;
+            panelEl.classList.add('wordplay-shake');
         }
     }
 

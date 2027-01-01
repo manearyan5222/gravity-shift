@@ -444,6 +444,8 @@ export class GameManager {
                 }
                 this.ui.showScreen('quit');
             },
+            onExitConfirmStay: () => this._confirmStayInGame(),
+            onExitConfirmQuit: () => this._confirmExitGame(),
             onSelectLevel: (idx) => {
                 this.audio.unlock();
                 this.startLevel(idx);
@@ -751,6 +753,160 @@ export class GameManager {
         });
         window.addEventListener('pagehide', () => this.shutdownForExit());
         window.addEventListener('beforeunload', () => this.shutdownForExit());
+        this._setupBackNavigation();
+    }
+
+    _setupBackNavigation() {
+        this._exitStayCount = 0;
+        this._exitConfirmReaskCount = 0;
+        this._allowBrowserExit = false;
+        this._backSentinelReady = false;
+
+        const pushSentinel = () => {
+            if (this._allowBrowserExit || this._stopped) return;
+            try {
+                if (window.history && typeof window.history.pushState === 'function') {
+                    window.history.pushState({ gsBackTrap: true }, '', window.location.href);
+                    this._backSentinelReady = true;
+                }
+            } catch {
+                // Ignore restricted history contexts
+            }
+        };
+
+        pushSentinel();
+        window.addEventListener('pointerdown', () => {
+            if (!this._backSentinelReady) pushSentinel();
+        }, { once: true, passive: true });
+
+        window.addEventListener('popstate', () => {
+            if (this._allowBrowserExit || this._stopped) return;
+            if (this.handleBackNavigation()) {
+                pushSentinel();
+            }
+        });
+    }
+
+    _confirmStayInGame() {
+        this.audio.playMenuClick?.();
+        this._exitStayCount = (this._exitStayCount || 0) + 1;
+        this._exitConfirmReaskCount = 0;
+        this.state = 'MENU';
+        this.ui.showScreen('mainMenu');
+    }
+
+    _confirmExitGame() {
+        this.audio.playMenuClick?.();
+        this._allowBrowserExit = true;
+        this.exitPointerLock();
+        this.shutdownForExit();
+        if (window.AndroidBridge && typeof window.AndroidBridge.exitApp === 'function') {
+            window.AndroidBridge.exitApp();
+            return;
+        }
+        this.ui.showScreen('quit');
+        try {
+            window.close();
+        } catch {
+            // Browser may block closing tabs not opened via script
+        }
+    }
+
+    handleBackNavigation() {
+        if (this._stopped) return false;
+        const screen = this.ui.getVisibleScreen();
+
+        if (screen === 'quit') {
+            return false;
+        }
+
+        if (screen === 'exitConfirm') {
+            this.audio.playMenuClick?.();
+            this._exitConfirmReaskCount = (this._exitConfirmReaskCount || 0) + 1;
+            const msg = this._exitConfirmReaskCount <= 1
+                ? 'Read the message properly! 😉 Press YES to keep playing, or NO to exit.'
+                : 'Hey, actually read it this time! 😅 YES = Keep playing, NO = Exit the game.';
+            this.ui.showExitConfirm(msg, true);
+            return true;
+        }
+
+        if (screen === 'hud' || this.state === 'PLAYING' || this.state === 'DEAD') {
+            if (this.state === 'PLAYING') {
+                this.pauseGame();
+                return true;
+            }
+            if (this.state === 'DEAD') {
+                this.returnToMainMenu();
+                return true;
+            }
+        }
+
+        if (screen === 'pause' || this.state === 'PAUSED') {
+            this.resumeGame();
+            return true;
+        }
+
+        if (screen === 'complete' || screen === 'endlessOver' || screen === 'mpResults') {
+            this.audio.playMenuClick?.();
+            this.returnToMainMenu();
+            return true;
+        }
+
+        if (screen === 'levelSelect' || screen === 'puzzleSelect') {
+            this.audio.playMenuClick?.();
+            this.ui.showScreen('modeSelect');
+            return true;
+        }
+
+        if (screen === 'multiplayer') {
+            this.audio.playMenuClick?.();
+            this.ui.handlers.onMpBack?.();
+            return true;
+        }
+
+        if (screen === 'modeSelect' || screen === 'quiz' || screen === 'profile') {
+            this.audio.playMenuClick?.();
+            this.ui.showScreen('mainMenu');
+            return true;
+        }
+
+        if (screen === 'phonePair') {
+            this.audio.playMenuClick?.();
+            this.ui.handlers.onClosePhonePair?.();
+            return true;
+        }
+
+        if (screen === 'customize') {
+            this.audio.playMenuClick?.();
+            this.ui.handlers.onCloseCustomize?.();
+            return true;
+        }
+
+        if (screen === 'settings') {
+            this.audio.playMenuClick?.();
+            this.ui.handlers.onCloseSettings?.();
+            return true;
+        }
+
+        if (screen === 'auth') {
+            this.audio.playMenuClick?.();
+            this.ui.handlers.onCloseAuth?.();
+            return true;
+        }
+
+        // Main menu -> show wordplay exit dialog
+        this.audio.playMenuClick?.();
+        let note = '';
+        let shake = false;
+        if ((this._exitStayCount || 0) === 1) {
+            note = 'Read the message properly! 😉 Pressing YES meant KEEP playing — press NO if you really want to quit.';
+            shake = true;
+        } else if ((this._exitStayCount || 0) >= 2) {
+            note = 'Still tapping YES?! 😅 Read properly: YES = Back to game, NO = Actually exit!';
+            shake = true;
+        }
+        this.ui.showExitConfirm(note, shake);
+        return true;
     }
 
     onAppBackground() {

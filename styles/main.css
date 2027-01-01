@@ -2508,7 +2508,33 @@ kbd {
     box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-/* Luxury Frosted Mobile Touch Controls (sizes & positions preserved verbatim!) */
+/* Wordplay Exit Confirmation Modal */
+.exit-wordplay-panel {
+    max-width: 440px;
+    text-align: center;
+}
+
+.exit-wordplay-copy {
+    margin-bottom: 14px;
+    line-height: 1.5;
+}
+
+.exit-wordplay-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.wordplay-shake {
+    animation: wordplayShake 0.34s ease;
+}
+
+@keyframes wordplayShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); }
+    50% { transform: translateX(7px); }
+    75% { transform: translateX(-4px); }
+}
 .touch-joystick {
     background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, rgba(8, 14, 26, 0.52) 100%);
     border: 1.5px solid rgba(255, 255, 255, 0.24);
