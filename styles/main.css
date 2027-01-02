@@ -4691,3 +4691,66 @@ kbd {
         line-height: 1.32;
     }
 }
+
+/* =====================================================================
+   CINEMATIC SCI-FI REDESIGN: Class-Themed Cards & Orbital Glass Polish
+   ===================================================================== */
+.arch-tag {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+    opacity: 0.9;
+}
+
+.archetype-sprinter .arch-tag { color: #22d3ee; }
+.archetype-acrobat .arch-tag  { color: #c084fc; }
+.archetype-titan .arch-tag    { color: #fbbf24; }
+
+.archetype-sprinter.active {
+    border-color: rgba(34, 211, 238, 0.88) !important;
+    background: linear-gradient(155deg, rgba(8, 145, 178, 0.28), rgba(15, 23, 42, 0.88)) !important;
+    box-shadow: 0 0 22px -4px rgba(34, 211, 238, 0.45), inset 0 1px 0 rgba(165, 243, 252, 0.35) !important;
+}
+
+.archetype-acrobat.active {
+    border-color: rgba(192, 132, 252, 0.88) !important;
+    background: linear-gradient(155deg, rgba(126, 34, 206, 0.28), rgba(15, 23, 42, 0.88)) !important;
+    box-shadow: 0 0 22px -4px rgba(192, 132, 252, 0.45), inset 0 1px 0 rgba(233, 213, 255, 0.35) !important;
+}
+
+.archetype-titan.active {
+    border-color: rgba(251, 191, 36, 0.88) !important;
+    background: linear-gradient(155deg, rgba(180, 83, 9, 0.28), rgba(15, 23, 42, 0.88)) !important;
+    box-shadow: 0 0 22px -4px rgba(251, 191, 36, 0.45), inset 0 1px 0 rgba(254, 240, 138, 0.35) !important;
+}
+
+.hud-pill,
+.hud-pause-btn {
+    box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.panel {
+    box-shadow: 0 28px 70px -18px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(186, 230, 253, 0.16);
+}
+
+@media (orientation: landscape) and (min-height: 541px) {
+    .overlay-screen.overlay-preview .menu-panel {
+        padding: 20px 24px;
+    }
+    .overlay-screen.overlay-preview .section-title {
+        margin-bottom: 10px;
+    }
+    .overlay-screen.overlay-preview .settings-list {
+        gap: 9px;
+        margin: 10px 0 14px;
+    }
+    .overlay-screen.overlay-preview .setting-row {
+        padding: 2px 0;
+    }
+    .overlay-screen.overlay-preview .panel-footer {
+        margin-top: 4px;
+    }
+}

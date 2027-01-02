@@ -29,7 +29,7 @@ export class GameManager {
 
         // Scene & Renderer
         this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 400);
+        this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 720);
         this.renderer = new THREE.WebGLRenderer({
             canvas: this.canvas,
             antialias: true,
@@ -187,10 +187,10 @@ export class GameManager {
                 this.audio.playJump();
                 this.audio.dialogue.noteJump();
                 this.player.triggerJumpBoostVisual();
-                this._fxVel.copy(up).multiplyScalar(-5.5);
-                this.particles.emitBurst(pos, 0x38bdf8, 10, 3.8, 0.13, 0.36, this._fxVel);
-                this._fxVel.copy(up).multiplyScalar(-4.0);
-                this.particles.emitBurst(pos, 0xe0f2fe, 5, 2.2, 0.09, 0.22, this._fxVel);
+                const jumpCol = this.player.aeroTimer > 0
+                    ? 0x4ade80
+                    : (this.player.customization?.characterId === 'ACROBAT' ? 0xc084fc : (this.player.customization?.characterId === 'TITAN' ? 0xfbbf24 : 0x38bdf8));
+                this.particles.emitJumpBoost(pos, up, jumpCol);
                 if (this.tutorialActive) {
                     this.tutorialJumped = true;
                     this._advanceTutorialIfAction('JUMP');
@@ -198,10 +198,14 @@ export class GameManager {
             },
             onLand: (pos, up, speed) => {
                 this.audio.playLand(speed);
-                this._fxVel.copy(up).multiplyScalar(-3.0);
-                this.particles.emitBurst(pos, 0xe2e8f0, 8, 2.8, 0.1, 0.28, this._fxVel);
+                this.particles.emitLandingRing(pos, up, Math.min(1.6, 0.65 + speed * 0.06), 0xe0f2fe);
+                if (speed > 10.5) {
+                    this.cameraController.addShake(Math.min(0.26, (speed - 10.0) * 0.025));
+                }
             },
         });
+        this.player.setMaterialLibrary?.(this.materialLib);
+        this._trailTimer = 0;
 
         this.levelManager = new LevelManager(this.scene, {
             materialLib: this.materialLib,
@@ -230,8 +234,10 @@ export class GameManager {
             },
             onBumperHit: (pos) => {
                 this.audio.playBounce();
-                this.particles.emitBurst(pos, 0xfbbf24, 16, 6.2, 0.14, 0.45);
-                this.particles.emitRing(pos, this.player.gravity.getTargetUp(), 0xf59e0b, 2.8, 0.35);
+                this.cameraController.addShake(0.26);
+                this.player.triggerDamageAnim?.('DAMAGE');
+                this.particles.emitSuitPulse(pos, 0xfbbf24, 2.0);
+                this.particles.emitBurst(pos, 0xfbbf24, 14, 6.2, 0.14, 0.45);
                 this.audio.voice.playTakingDamage('BUMPER');
                 this.audio.dialogue.onUnexpectedEvent();
             },
@@ -397,6 +403,7 @@ export class GameManager {
                 this._customizePrevCamMode = this.cameraController.mode;
                 this.state = 'CUSTOMIZE';
                 this.player.setFirstPersonMode(false);
+                this.player.setPreviewMode?.(true);
                 this.cameraController.setMode('THIRD_PERSON');
                 this.cameraController.currentDist = 3.55;
                 this.cameraController.distance = 3.55;
@@ -412,6 +419,7 @@ export class GameManager {
             onCloseCustomize: () => {
                 this.state = 'MENU';
                 this.audio.setIntensity('MENU');
+                this.player.setPreviewMode?.(false);
                 this.cameraController.focusRightFrac = 0.5;
                 this.cameraController.distance = 8.4;
                 this.cameraController.currentDist = 8.4;
@@ -1512,6 +1520,7 @@ export class GameManager {
         this.remotePlayers.clear();
         if (playerWon) {
             this.audio.playLevelComplete();
+            this.player.triggerVictoryAnim?.();
             this.audio.voice.playVictory('RACE_WIN');
         } else {
             this.audio.playGameOverSfx();
@@ -1623,6 +1632,7 @@ export class GameManager {
 
         if (msg.winnerUserId === this.multiplayer.youUserId) {
             this.audio.playLevelComplete();
+            this.player.triggerVictoryAnim?.();
             this.audio.voice.playVictory('RACE_WIN');
         } else {
             this.audio.playGameOverSfx();
@@ -2439,8 +2449,8 @@ export class GameManager {
             this.audio.playGravitySwitch(directionId);
             this.audio.dialogue.noteGravityShift(directionId);
             const origin = effectPos || this.player.getCenter();
-            this.particles.emitBurst(origin, meta.color, 20, 7.2, 0.16, 0.52);
-            this.particles.emitRing(origin, meta.up, meta.color, 3.8, 0.44);
+            this.particles.emitGravityShift(origin, meta.up, meta.color);
+            this.cameraController.addGravityPulse(1.0);
             if (this.tutorialActive) {
                 this.tutorialFlipped = true;
                 this._advanceTutorialIfAction('GRAVITY');
@@ -2472,12 +2482,15 @@ export class GameManager {
         if (absorbed) {
             if (absorbed === 'SHIELD' || absorbed === 'TITAN_GUARD') {
                 const label = absorbed === 'SHIELD' ? 'SHIELD ABSORBED HAZARD!' : 'TITAN GUARD DEFLECTED HAZARD!';
+                const pColor = absorbed === 'SHIELD' ? 0x38bdf8 : 0xfbbf24;
                 this.audio.playBounce();
+                this.player.triggerDamageAnim?.(absorbed);
+                this.cameraController.addShake(0.24);
                 this.audio.voice.playTakingDamage(absorbed);
                 this.audio.dialogue.onUnexpectedSurvival();
-                this.particles.emitBurst(this.player.getCenter(), 0x38bdf8, 24, 7.0, 0.16, 0.55);
-                this.particles.emitRing(this.player.getCenter(), this.player.gravity.getTargetUp(), 0x38bdf8, 3.6, 0.45);
-                this.ui.showBanner(label, '#38bdf8', 1.4);
+                this.particles.emitSuitPulse(this.player.getCenter(), pColor, 2.3);
+                this.particles.emitBurst(this.player.getCenter(), pColor, 22, 7.0, 0.16, 0.55);
+                this.ui.showBanner(label, absorbed === 'SHIELD' ? '#38bdf8' : '#fbbf24', 1.4);
             }
             return;
         }
@@ -2493,6 +2506,9 @@ export class GameManager {
         }
 
         this.audio.playDeath();
+        this.player.triggerDamageAnim?.('DAMAGE');
+        this.cameraController.addShake(0.42);
+        this.particles.emitSuitPulse(this.player.getCenter(), 0xf87171, 2.4);
         const isFallDeath = /OUT OF|DRIFTED|LOST CONTACT|BOUND/i.test(reason);
         if (isFallDeath) this.audio.playFallingSfx();
         this.audio.voice.playTakingDamage(reason);
@@ -2590,7 +2606,9 @@ export class GameManager {
 
         this.audio.playLevelComplete();
         this.audio.setIntensity('VICTORY');
+        this.player.triggerVictoryAnim?.();
         const pos = this.player.getCenter();
+        this.particles.emitSuitPulse(pos, 0x4ade80, 3.4);
         this.particles.emitBurst(pos, 0x4ade80, 32, 8.5, 0.18, 0.85);
         this.particles.emitRing(pos, this.player.gravity.getTargetUp(), 0x38bdf8, 5.2, 0.6);
 
@@ -2682,9 +2700,11 @@ export class GameManager {
                 this.cameraController.smoothedPivot.copy(this.player.position);
                 this.cameraController.smoothedPivot.y += 1.0;
                 this.cameraController.yaw += dt * 0.26;
+                this.player.syncVisuals?.(dt, false, false, null);
             } else {
                 this.cameraController.focusRightFrac = 0.5;
                 this.cameraController.yaw += dt * 0.12;
+                this.player.syncVisuals?.(dt, false, false, null);
             }
             this.cameraController.applyCameraTransform(this.levelManager.platformController.platforms, dt);
             this.postProcessor.render();
@@ -2827,7 +2847,26 @@ export class GameManager {
                 if (this.player.jumpBoostAnim > 0.15 && Math.random() < 0.4) {
                     const noz = this.player.getJetpackWorldPos();
                     this._fxVel.copy(this.player.gravity.getTargetUp(this._fxUp)).multiplyScalar(-3.2);
-                    this.particles.emitBurst(noz, 0x38bdf8, 2, 1.4, 0.08, 0.22, this._fxVel);
+                    this.particles.emitBurst(noz, this.player.aeroTimer > 0 ? 0x4ade80 : 0x38bdf8, 2, 1.4, 0.08, 0.22, this._fxVel);
+                }
+                const curSpeed = this.player.velocity.length();
+                this.cameraController.setSpeedRatio?.(Math.max(0, Math.min(1.35, (curSpeed - 4.0) / 10.0)));
+                this._trailTimer -= dt;
+                const activeZoneNow = this.levelManager.getActiveZone(this.player.getCenter(this._pCenterTmp));
+                const fastTrail = curSpeed > 10.2 || activeZoneNow?.type === 'FAST' || this.player.aeroTimer > 0 || (this.player.customization?.characterId === 'SPRINTER' && curSpeed > 8.6);
+                if (fastTrail && this._trailTimer <= 0) {
+                    this._trailTimer = activeZoneNow?.type === 'FAST' ? 0.045 : 0.075;
+                    const trailColor = activeZoneNow?.type === 'FAST'
+                        ? 0xfb923c
+                        : (this.player.aeroTimer > 0 ? 0x4ade80 : (this.player.customization?.characterId === 'ACROBAT' ? 0xc084fc : 0x38bdf8));
+                    this.particles.emitDirectionalTrail(
+                        this.player.getJetpackWorldPos(),
+                        this.player.velocity,
+                        trailColor,
+                        activeZoneNow?.type === 'FAST' ? 1.8 : 1.25,
+                        0.085,
+                        0.22
+                    );
                 }
                 const pCenter = this.player.getCenter(this._pCenterTmp);
                 const attractRadius = this.player.magnetTimer > 0 ? 11.5 : 0;
@@ -2851,7 +2890,9 @@ export class GameManager {
                             allDone ? '#4ade80' : '#facc15',
                             1.6
                         );
-                    }, attractRadius);
+                    }, attractRadius, (coinPos, targetPos) => {
+                        this.particles.emitMagnetArc(coinPos, targetPos, 0xfacc15);
+                    });
 
                     const portalUnlocked = this.levelManager.isTutorial || this.levelManager.isPuzzle || this.levelManager.isMultiplayer
                         ? true

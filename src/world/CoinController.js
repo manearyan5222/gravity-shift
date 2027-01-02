@@ -1,7 +1,13 @@
 import * as THREE from '../../vendor/three.module.min.js';
 
+const _pullDir = new THREE.Vector3();
+const _worldUp = new THREE.Vector3(0, 1, 0);
+const _tiltAxis = new THREE.Vector3();
+const _tiltQuat = new THREE.Quaternion();
+const _identityQuat = new THREE.Quaternion();
+
 /**
- * Collectible Golden Relic Coin placed in challenging risk-reward spots.
+ * Intricate rotating Collectible Energy Core placed in challenging risk-reward spots.
  */
 export class Coin {
     constructor(scene, config, index, materialLib = null) {
@@ -9,10 +15,13 @@ export class Coin {
         this.materialLib = materialLib;
         this.index = index;
         this.position = new THREE.Vector3(...(config.pos || [0, 2, 0]));
+        this.originPosition = this.position.clone();
         this.baseY = this.position.y;
         this.collectRadius = config.radius ?? 1.65;
         this.collected = false;
         this.phase = index * 1.3;
+        this._pullSpeed = 0;
+        this._pullTimer = 0;
 
         this.group = new THREE.Group();
         this.group.position.copy(this.position);
@@ -22,66 +31,135 @@ export class Coin {
     }
 
     _buildMesh() {
-        // Sculpted golden metallic relic medallion + raised torus bezel
-        const discGeo = new THREE.CylinderGeometry(0.54, 0.54, 0.14, 24);
-        discGeo.rotateX(Math.PI * 0.5);
-        const discMat = new THREE.MeshStandardMaterial({
-            color: 0xfacc15,
-            emissive: 0xd97706,
-            emissiveIntensity: 0.72,
-            roughness: 0.14,
-            metalness: 0.92,
+        // Spinner wrapper so magnet tilt applies cleanly to the outer group while housing spins
+        this.coreSpinner = new THREE.Group();
+        this.group.add(this.coreSpinner);
+
+        // 1. Chamfered brushed-titanium/gold outer housing ring
+        const housingMat = new THREE.MeshStandardMaterial({
+            color: 0xd8d3c8,
+            emissive: 0x78350f,
+            emissiveIntensity: 0.22,
+            metalness: 0.94,
+            roughness: 0.22,
             envMapIntensity: 1.5,
         });
-        this.disc = new THREE.Mesh(discGeo, discMat);
-        this.disc.castShadow = true;
-        this.group.add(this.disc);
+        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.068, 12, 32), housingMat);
+        outerRing.castShadow = true;
+        this.coreSpinner.add(outerRing);
 
-        const bezel = new THREE.Mesh(
-            new THREE.TorusGeometry(0.54, 0.065, 10, 28),
-            new THREE.MeshStandardMaterial({
-                color: 0xfef08a,
-                emissive: 0xf59e0b,
-                emissiveIntensity: 0.65,
-                metalness: 0.95,
-                roughness: 0.12,
-            })
-        );
-        this.disc.add(bezel);
+        // 4 cardinal rivet tabs locking the outer housing
+        const tabGeo = new THREE.BoxGeometry(0.14, 0.12, 0.18);
+        const tabMat = new THREE.MeshStandardMaterial({
+            color: 0xfde68a,
+            emissive: 0xb45309,
+            emissiveIntensity: 0.35,
+            metalness: 0.96,
+            roughness: 0.16,
+        });
+        for (let i = 0; i < 4; i++) {
+            const ang = (i * Math.PI) * 0.5;
+            const tab = new THREE.Mesh(tabGeo, tabMat);
+            tab.position.set(Math.cos(ang) * 0.57, Math.sin(ang) * 0.57, 0);
+            tab.rotation.z = ang;
+            this.coreSpinner.add(tab);
+        }
 
-        // Glowing radiant crystal inlay
-        this.gem = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.24, 0),
-            new THREE.MeshBasicMaterial({ color: 0xfefce8 })
-        );
+        // 2. Grooved radiant gold turbine bezel
+        const goldMat = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.85,
+            metalness: 0.96,
+            roughness: 0.13,
+            envMapIntensity: 1.6,
+        });
+        const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.046, 10, 28), goldMat);
+        this.coreSpinner.add(bezel);
+
+        // Recessed front/back twin bevel collars
+        const collarGeo = new THREE.TorusGeometry(0.49, 0.022, 8, 28);
+        const collarF = new THREE.Mesh(collarGeo, goldMat);
+        collarF.position.z = 0.042;
+        const collarB = new THREE.Mesh(collarGeo, goldMat);
+        collarB.position.z = -0.042;
+        this.coreSpinner.add(collarF, collarB);
+
+        // 8 radial turbine vanes bridging bezel to core aperture
+        const vaneGeo = new THREE.BoxGeometry(0.055, 0.145, 0.052);
+        for (let i = 0; i < 8; i++) {
+            const ang = (i * Math.PI) * 0.25;
+            const vane = new THREE.Mesh(vaneGeo, goldMat);
+            vane.position.set(Math.cos(ang) * 0.36, Math.sin(ang) * 0.36, 0);
+            vane.rotation.z = ang + 0.32;
+            vane.rotation.y = 0.38;
+            this.coreSpinner.add(vane);
+        }
+
+        // 3. Faceted octahedron crystalline star-core pulsing warm white-gold
+        this.gemMat = new THREE.MeshStandardMaterial({
+            color: 0xfffbeb,
+            emissive: 0xfde047,
+            emissiveIntensity: 1.45,
+            metalness: 0.15,
+            roughness: 0.08,
+            flatShading: true,
+        });
+        this.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.gemMat);
         this.group.add(this.gem);
 
-        // Orbiting halo ring
+        // Inner crisp bright star diamond
+        this.gemCore = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.13, 0),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        this.gemCore.rotation.set(Math.PI * 0.25, Math.PI * 0.25, 0);
+        this.gem.add(this.gemCore);
+
+        // 4. Dual counter-tilted thin orbiting energy gyro rings
         this.halo = new THREE.Mesh(
-            new THREE.TorusGeometry(0.8, 0.045, 8, 28),
+            new THREE.TorusGeometry(0.76, 0.024, 8, 36),
             new THREE.MeshBasicMaterial({
                 color: 0xfde047,
                 transparent: true,
                 opacity: 0.85,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
             })
         );
+        this.halo.rotation.set(0.55, 0.2, 0.35);
         this.group.add(this.halo);
 
-        // Warm additive diffraction flare sprite so relics gleam across vistas
+        this.haloOuter = new THREE.Mesh(
+            new THREE.TorusGeometry(0.89, 0.018, 8, 36),
+            new THREE.MeshBasicMaterial({
+                color: 0xfef9c3,
+                transparent: true,
+                opacity: 0.58,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+            })
+        );
+        this.haloOuter.rotation.set(-0.62, -0.3, -0.45);
+        this.group.add(this.haloOuter);
+
+        // 5. Soft additive halo flare sprite (uses MaterialLibrary starFlare when available)
         const flareTex = this.materialLib?.textures?.starFlare;
         if (flareTex) {
-            const flare = new THREE.Sprite(
+            this.flare = new THREE.Sprite(
                 new THREE.SpriteMaterial({
                     map: flareTex,
                     color: 0xfde047,
                     transparent: true,
-                    opacity: 0.62,
+                    opacity: 0.65,
                     blending: THREE.AdditiveBlending,
                     depthWrite: false,
                 })
             );
-            flare.scale.set(2.8, 2.8, 1);
-            this.group.add(flare);
+            this.flare.scale.set(2.9, 2.9, 1);
+            this.group.add(this.flare);
+        } else {
+            this.flare = null;
         }
     }
 
@@ -97,39 +175,90 @@ export class Coin {
 
     reset() {
         this.collected = false;
+        this.position.copy(this.originPosition);
+        this.baseY = this.originPosition.y;
+        this.group.position.copy(this.originPosition);
+        this.group.quaternion.copy(_identityQuat);
+        this._pullSpeed = 0;
+        this._pullTimer = 0;
         this.group.visible = true;
     }
 
-    update(dt, elapsed, playerCenter = null, attractRadius = 0) {
+    update(dt, elapsed, playerCenter = null, attractRadius = 0, onMagnetPull = null) {
         if (this.collected) return;
+
+        let isPulled = false;
         if (playerCenter && attractRadius > 0) {
-            const dist = this.position.distanceTo(playerCenter);
-            if (dist < attractRadius && dist > 0.1) {
-                const pullDir = playerCenter.clone().sub(this.position).normalize();
-                this.position.addScaledVector(pullDir, Math.min(dist, dt * 16.5));
+            const distSq = this.position.distanceToSquared(playerCenter);
+            if (distSq < attractRadius * attractRadius && distSq > 0.01) {
+                isPulled = true;
+                const dist = Math.sqrt(distSq);
+                _pullDir.copy(playerCenter).sub(this.position).multiplyScalar(1 / dist);
+
+                const closeness = 1 - dist / attractRadius;
+                this._pullSpeed = Math.min(24.0, Math.max(13.5, this._pullSpeed + dt * 36.0));
+                const step = Math.min(dist, dt * this._pullSpeed * (1 + closeness * 0.75));
+                this.position.addScaledVector(_pullDir, step);
                 this.group.position.x = this.position.x;
                 this.baseY = this.position.y;
                 this.group.position.z = this.position.z;
+
+                // Lean gently along the pull vector
+                _tiltAxis.crossVectors(_worldUp, _pullDir);
+                if (_tiltAxis.lengthSq() > 1e-5) {
+                    _tiltAxis.normalize();
+                    _tiltQuat.setFromAxisAngle(_tiltAxis, 0.35 + closeness * 0.35);
+                    this.group.quaternion.slerp(_tiltQuat, 1 - Math.exp(-10 * dt));
+                }
+
+                // Throttled curved golden magnet trail callback (~every 0.07s per pulled coin)
+                this._pullTimer -= dt;
+                if (this._pullTimer <= 0 && onMagnetPull) {
+                    this._pullTimer = 0.07;
+                    onMagnetPull(this.position, playerCenter);
+                }
             }
         }
+
+        if (!isPulled) {
+            this._pullSpeed = Math.max(0, this._pullSpeed - dt * 28.0);
+            this._pullTimer = 0;
+            this.group.quaternion.slerp(_identityQuat, 1 - Math.exp(-6 * dt));
+        }
+
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.4 + this.phase);
         this.group.position.y = this.baseY + Math.sin(elapsed * 2.6 + this.phase) * 0.22;
-        this.disc.rotation.y += dt * 2.4;
-        this.gem.rotation.y -= dt * 3.0;
-        this.halo.rotation.x += dt * 1.4;
-        this.halo.rotation.y += dt * 1.1;
+
+        const spinBoost = isPulled ? 2.4 : 1.0;
+        this.coreSpinner.rotation.y += dt * 2.2 * spinBoost;
+        this.gem.rotation.y -= dt * 3.1 * spinBoost;
+        this.gem.rotation.x += dt * 1.1;
+        this.gem.scale.setScalar(0.92 + pulse * 0.16);
+        this.gemMat.emissiveIntensity = 1.15 + pulse * 0.75;
+
+        this.halo.rotation.x += dt * 1.65 * spinBoost;
+        this.halo.rotation.y += dt * 1.15 * spinBoost;
+        this.haloOuter.rotation.x -= dt * 1.1 * spinBoost;
+        this.haloOuter.rotation.z += dt * 1.45 * spinBoost;
+
+        if (this.flare) {
+            const fScale = 2.65 + pulse * 0.55 + (isPulled ? 0.45 : 0);
+            this.flare.scale.set(fScale, fScale, 1);
+            this.flare.material.opacity = 0.52 + pulse * 0.22;
+        }
     }
 
     dispose() {
         this.scene.remove(this.group);
         this.group.traverse((child) => {
-            if (child.geometry) child.geometry.dispose();
+            if (child.geometry && !child.isSprite) child.geometry.dispose();
             if (child.material) child.material.dispose();
         });
     }
 }
 
 /**
- * Manages all collectible coins in a level.
+ * Manages all collectible energy cores in a level.
  */
 export class CoinController {
     constructor(scene, materialLib = null) {
@@ -149,9 +278,13 @@ export class CoinController {
         for (const c of this.coins) c.reset();
     }
 
-    update(dt, elapsed, playerCenter, onCollect, attractRadius = 0) {
+    reset() {
+        this.resetAll();
+    }
+
+    update(dt, elapsed, playerCenter, onCollect, attractRadius = 0, onMagnetPull = null) {
         for (const c of this.coins) {
-            c.update(dt, elapsed, playerCenter, attractRadius);
+            c.update(dt, elapsed, playerCenter, attractRadius, onMagnetPull);
             if (c.tryCollect(playerCenter) && onCollect) {
                 onCollect(c);
             }
@@ -159,7 +292,11 @@ export class CoinController {
     }
 
     getCollectedCount() {
-        return this.coins.filter((c) => c.collected).length;
+        let count = 0;
+        for (let i = 0; i < this.coins.length; i++) {
+            if (this.coins[i].collected) count++;
+        }
+        return count;
     }
 
     getTotalCount() {

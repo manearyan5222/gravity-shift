@@ -29,7 +29,7 @@ export class LevelManager {
         this.zoneController = new ZoneController(scene);
         this.obstacleController = new ObstacleController(scene, callbacks);
         this.coinController = new CoinController(scene, callbacks.materialLib || null);
-        this.powerUpController = new PowerUpController(scene);
+        this.powerUpController = new PowerUpController(scene, callbacks.materialLib || null);
         this.botController = new BotController(scene, callbacks);
         this.endlessGenerator = new EndlessGenerator(scene, callbacks);
         this.puzzleManager = new PuzzleManager(
