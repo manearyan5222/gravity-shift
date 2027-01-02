@@ -1,6 +1,48 @@
 import { CHARACTER_VOICE_LINES, VOICE_CATEGORY_IDS } from './CharacterVoiceBank.js';
+import { USER_VOICE_BANKS } from './UserVoiceBanks.js';
 
-const LINE_BY_ID = new Map(CHARACTER_VOICE_LINES.map((l) => [l.id, l]));
+const ALL_BANKS = {
+    english: {
+        lines: CHARACTER_VOICE_LINES,
+        categories: VOICE_CATEGORY_IDS,
+    },
+    hindi: USER_VOICE_BANKS.hindi,
+    marathi: USER_VOICE_BANKS.marathi,
+};
+
+const LINE_BY_ID_BY_LANG = {
+    english: new Map(CHARACTER_VOICE_LINES.map((l) => [l.id, l])),
+    hindi: new Map(USER_VOICE_BANKS.hindi.lines.map((l) => [l.id, l])),
+    marathi: new Map(USER_VOICE_BANKS.marathi.lines.map((l) => [l.id, l])),
+};
+
+const CATEGORY_FALLBACK = {
+    WELCOME_START: ['GRAVITY_SWITCH', 'JUMP_MOVE', 'COLLECT_ITEM'],
+    TUTORIAL_STEP: ['WELCOME_START', 'GRAVITY_SWITCH', 'COLLECT_ITEM'],
+    GRAVITY_SWITCH: ['JUMP_MOVE', 'DANGER_NEAR_MISS', 'WELCOME_START'],
+    JUMP_MOVE: ['GRAVITY_SWITCH', 'COLLECT_ITEM', 'WELCOME_START'],
+    COLLECT_ITEM: ['GRAVITY_SWITCH', 'JUMP_MOVE', 'UNLOCK_LEVEL'],
+    DANGER_NEAR_MISS: ['TAKING_DAMAGE', 'GRAVITY_SWITCH', 'RESTART'],
+    TAKING_DAMAGE: ['RESTART', 'DANGER_NEAR_MISS', 'GAME_OVER'],
+    RESTART: ['TAKING_DAMAGE', 'GAME_OVER', 'DANGER_NEAR_MISS'],
+    GAME_OVER: ['RESTART', 'TAKING_DAMAGE'],
+    UNLOCK_LEVEL: ['LEVEL_COMPLETE', 'VICTORY', 'COLLECT_ITEM'],
+    LEVEL_COMPLETE: ['VICTORY', 'UNLOCK_LEVEL'],
+    VICTORY: ['LEVEL_COMPLETE', 'UNLOCK_LEVEL'],
+};
+
+function normalizeVoiceLang(raw) {
+    const val = String(raw || '').trim().toLowerCase();
+    if (val === 'marathi' || val === 'marnglish' || val === 'mr') return 'marathi';
+    if (val === 'english' || val === 'en' || val === 'pilot') return 'english';
+    return 'hindi';
+}
+
+const LINE_BY_ID = new Map([
+    ...CHARACTER_VOICE_LINES.map((l) => [l.id, l]),
+    ...USER_VOICE_BANKS.hindi.lines.map((l) => [l.id, l]),
+    ...USER_VOICE_BANKS.marathi.lines.map((l) => [l.id, l]),
+]);
 
 const CATEGORY_COOLDOWNS_MS = {
     WELCOME_START: 3000,
@@ -58,6 +100,7 @@ export class VoiceManager {
         this.volume = this._loadNumber('gs_voice_vol', 0.85);
         this.muted = this._loadBool('gs_voice_mute', false);
         this.popupEnabled = this._loadBool('gs_popup_msgs', true);
+        this.language = normalizeVoiceLang(this._loadString('gs_dialogue_lang', 'hindi'));
 
         this.isSpeaking = false;
         this.currentPriority = 0;
@@ -81,6 +124,83 @@ export class VoiceManager {
         this._categoryBags = new Map();
         this._categoryCooldownUntil = new Map();
         this._lastLineByCategory = new Map();
+        this._globalUsedIds = {
+            hindi: this._loadUsedSet('gs_voice_used_hindi_v1'),
+            marathi: this._loadUsedSet('gs_voice_used_marathi_v1'),
+            english: this._loadUsedSet('gs_voice_used_english_v1'),
+        };
+        this._cycleCount = {
+            hindi: this._loadNumber('gs_voice_cycle_hindi_v1', 1),
+            marathi: this._loadNumber('gs_voice_cycle_marathi_v1', 1),
+            english: this._loadNumber('gs_voice_cycle_english_v1', 1),
+        };
+    }
+
+    _loadString(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw === null ? fallback : raw;
+        } catch {
+            return fallback;
+        }
+    }
+
+    _loadUsedSet(key) {
+        try {
+            const raw = localStorage.getItem(key);
+            if (!raw) return new Set();
+            const arr = JSON.parse(raw);
+            return Array.isArray(arr) ? new Set(arr) : new Set();
+        } catch {
+            return new Set();
+        }
+    }
+
+    _saveUsedSet(lang) {
+        try {
+            const set = this._globalUsedIds[lang];
+            if (set) {
+                localStorage.setItem(`gs_voice_used_${lang}_v1`, JSON.stringify([...set]));
+                localStorage.setItem(`gs_voice_cycle_${lang}_v1`, String(this._cycleCount[lang] || 1));
+            }
+        } catch {
+            // Ignore
+        }
+    }
+
+    setLanguage(raw) {
+        const next = normalizeVoiceLang(raw);
+        this.language = next;
+        this._categoryBags.clear();
+        this._categoryCooldownUntil.clear();
+        this._save('gs_dialogue_lang', next);
+        return next;
+    }
+
+    getUnusedStats(lang = this.language) {
+        const k = normalizeVoiceLang(lang);
+        const bank = ALL_BANKS[k] || ALL_BANKS.english;
+        const used = this._globalUsedIds[k] || new Set();
+        const total = bank.lines.length;
+        const played = [...used].filter((id) => LINE_BY_ID_BY_LANG[k].has(id)).length;
+        return { lang: k, total, played, remaining: Math.max(0, total - played), cycle: this._cycleCount[k] || 1 };
+    }
+
+    _markClipUsed(lineId, lang = this.language) {
+        const k = normalizeVoiceLang(lang);
+        const bank = ALL_BANKS[k] || ALL_BANKS.english;
+        let used = this._globalUsedIds[k];
+        if (!used) {
+            used = new Set();
+            this._globalUsedIds[k] = used;
+        }
+        used.add(lineId);
+        // Only reset cycle after EVERY clip in this language has played once!
+        if (used.size >= bank.lines.length) {
+            used.clear();
+            this._cycleCount[k] = (this._cycleCount[k] || 1) + 1;
+        }
+        this._saveUsedSet(k);
     }
 
     _loadNumber(key, fallback) {
@@ -147,7 +267,8 @@ export class VoiceManager {
         }
         if (!this._preloaded) {
             this._preloaded = true;
-            this.preload(['VS_WEL_01', 'VS_GRV_01', 'VS_JMP_01', 'VS_COL_01', 'VS_CMP_01']);
+            const bank = ALL_BANKS[this.language] || ALL_BANKS.english;
+            this.preload(bank.lines.slice(0, 5).map((l) => l.id));
         }
         if (this._pendingClip) {
             const pending = this._pendingClip;
@@ -260,38 +381,55 @@ export class VoiceManager {
     }
 
     _nextFromCategory(category, preferredIds = []) {
+        const lang = this.language;
+        const bank = ALL_BANKS[lang] || ALL_BANKS.english;
+        const byId = LINE_BY_ID_BY_LANG[lang] || LINE_BY_ID_BY_LANG.english;
+        const used = this._globalUsedIds[lang] || new Set();
+
+        // Reset global cycle automatically if every clip in this language has already been played
+        if (used.size >= bank.lines.length) {
+            used.clear();
+            this._cycleCount[lang] = (this._cycleCount[lang] || 1) + 1;
+            this._saveUsedSet(lang);
+        }
+
+        // 1. Check preferred IDs first (strictly unplayed only!)
         for (const prefId of preferredIds) {
-            const prefLine = LINE_BY_ID.get(prefId);
-            if (prefLine && prefLine.category === category && prefLine.id !== this._lastLineByCategory.get(category)) {
-                // Remove from active bag if present so it doesn't repeat soon
-                const bag = this._categoryBags.get(category);
-                if (bag) {
-                    const idx = bag.indexOf(prefLine.id);
-                    if (idx >= 0) bag.splice(idx, 1);
-                }
+            const prefLine = byId.get(prefId);
+            if (prefLine && !used.has(prefLine.id) && prefLine.id !== this.lastPlayedId) {
                 this._lastLineByCategory.set(category, prefLine.id);
                 return prefLine;
             }
         }
 
-        const pool = VOICE_CATEGORY_IDS[category];
-        if (!pool || pool.length === 0) return null;
-
-        let bag = this._categoryBags.get(category);
-        if (!bag || bag.length === 0) {
-            bag = shuffleArray(pool);
-            const lastId = this._lastLineByCategory.get(category);
-            if (bag.length > 1 && bag[0] === lastId) {
-                const swapIdx = bag.length - 1;
-                bag[0] = bag[swapIdx];
-                bag[swapIdx] = lastId;
-            }
-            this._categoryBags.set(category, bag);
+        // 2. Unplayed clips in requested category
+        const catIds = (bank.categories[category] || []).filter((id) => !used.has(id));
+        if (catIds.length > 0) {
+            const pool = shuffleArray(catIds);
+            const nextId = pool[0];
+            this._lastLineByCategory.set(category, nextId);
+            return byId.get(nextId) || null;
         }
 
-        const nextId = bag.shift();
-        this._lastLineByCategory.set(category, nextId);
-        return LINE_BY_ID.get(nextId) || null;
+        // 3. Unplayed clips in related fallback categories (zero repeats before full cycle ends!)
+        for (const fbCat of (CATEGORY_FALLBACK[category] || [])) {
+            const fbIds = (bank.categories[fbCat] || []).filter((id) => !used.has(id));
+            if (fbIds.length > 0) {
+                const nextId = shuffleArray(fbIds)[0];
+                this._lastLineByCategory.set(category, nextId);
+                return byId.get(nextId) || null;
+            }
+        }
+
+        // 4. Any remaining unplayed clip in the active language bank
+        const remaining = bank.lines.filter((l) => !used.has(l.id));
+        if (remaining.length > 0) {
+            const pick = shuffleArray(remaining)[0];
+            this._lastLineByCategory.set(category, pick.id);
+            return pick;
+        }
+
+        return null;
     }
 
     async _loadAudioBuffer(lineObj) {
@@ -414,6 +552,7 @@ export class VoiceManager {
         this.lastPlayedTag = lineObj.category;
         this.lastPlayedId = lineObj.id;
         this.playCount += 1;
+        this._markClipUsed(lineObj.id, this.language);
 
         const captionDur = Math.max(2.6, (lineObj.durationSec || 2.5) + 1.2);
         if (this.popupEnabled && opts.caption !== false && this.onCaption) {
@@ -548,6 +687,21 @@ export class VoiceManager {
     }
 
     playTutorialStep(actionId) {
+        if (this.language !== 'english') {
+            const map = {
+                ZONES: this.language === 'marathi' ? 'MR_U13' : 'HI_U10',
+                MOVE: this.language === 'marathi' ? 'MR_U01' : 'HI_U01',
+                JUMP: this.language === 'marathi' ? 'MR_U08' : 'HI_U07',
+                GRAVITY: this.language === 'marathi' ? 'MR_U04' : 'HI_U05',
+                GOAL: this.language === 'marathi' ? 'MR_U28' : 'HI_U28',
+            };
+            const id = map[String(actionId || '').toUpperCase()];
+            if (id) {
+                const used = this._globalUsedIds[this.language];
+                if (!used?.has(id)) return this.speakLineById(id, 4, { preempt: true });
+            }
+            return false;
+        }
         const keyMap = {
             MOVE: 'TUT_MOVE',
             JUMP: 'TUT_JUMP',

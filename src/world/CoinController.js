@@ -30,6 +30,62 @@ export class Coin {
         this.scene.add(this.group);
     }
 
+    _batchStaticGroup(grp) {
+        const buckets = new Map();
+        const remove = [];
+        for (const ch of grp.children) {
+            if (!ch.isMesh || !ch.material || Array.isArray(ch.material)) continue;
+            const g = ch.geometry;
+            if (!g?.attributes?.position || !g?.attributes?.normal) continue;
+            if (!buckets.has(ch.material)) buckets.set(ch.material, []);
+            buckets.get(ch.material).push(ch);
+        }
+        const vp = new THREE.Vector3();
+        const vn = new THREE.Vector3();
+        const nm = new THREE.Matrix3();
+        for (const [mat, list] of buckets.entries()) {
+            if (list.length < 2) continue;
+            let total = 0;
+            for (const m of list) total += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count;
+            const pos = new Float32Array(total * 3);
+            const nor = new Float32Array(total * 3);
+            let off = 0;
+            let castAny = false;
+            for (const m of list) {
+                m.updateMatrix();
+                nm.getNormalMatrix(m.matrix);
+                if (m.castShadow) castAny = true;
+                const g = m.geometry;
+                const pA = g.attributes.position;
+                const nA = g.attributes.normal;
+                const idx = g.index;
+                const n = idx ? idx.count : pA.count;
+                for (let i = 0; i < n; i++) {
+                    const vi = idx ? idx.getX(i) : i;
+                    vp.fromBufferAttribute(pA, vi).applyMatrix4(m.matrix);
+                    vn.fromBufferAttribute(nA, vi).applyMatrix3(nm).normalize();
+                    const o = (off + i) * 3;
+                    pos[o] = vp.x; pos[o + 1] = vp.y; pos[o + 2] = vp.z;
+                    nor[o] = vn.x; nor[o + 1] = vn.y; nor[o + 2] = vn.z;
+                }
+                off += n;
+                remove.push(m);
+            }
+            const mg = new THREE.BufferGeometry();
+            mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+            const mm = new THREE.Mesh(mg, mat);
+            mm.castShadow = castAny;
+            grp.add(mm);
+        }
+        const mergedGeos = new Set();
+        for (const m of remove) {
+            mergedGeos.add(m.geometry);
+            grp.remove(m);
+        }
+        mergedGeos.forEach((g) => g.dispose());
+    }
+
     _buildMesh() {
         // Spinner wrapper so magnet tilt applies cleanly to the outer group while housing spins
         this.coreSpinner = new THREE.Group();
@@ -142,6 +198,9 @@ export class Coin {
         );
         this.haloOuter.rotation.set(-0.62, -0.3, -0.45);
         this.group.add(this.haloOuter);
+
+        // Batch static metallic children inside coreSpinner per material (15 meshes -> 3 draw calls!)
+        this._batchStaticGroup(this.coreSpinner);
 
         // 5. Soft additive halo flare sprite (uses MaterialLibrary starFlare when available)
         const flareTex = this.materialLib?.textures?.starFlare;

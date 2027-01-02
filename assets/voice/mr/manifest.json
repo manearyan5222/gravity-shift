@@ -1,0 +1,286 @@
+{
+  "language": "marathi",
+  "count": 35,
+  "clips": [
+    {
+      "id": "MR_U01",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Gravity Shift suru aahe. Pilot, suit taiyaar aahe!",
+      "durationSec": 4.38,
+      "file": "./assets/voice/mr/MR_U01.mp3"
+    },
+    {
+      "id": "MR_U02",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Aryan chya Orbital Express madhe swagat! Ithe chhat suddha jameen hou shakte.",
+      "durationSec": 5.56,
+      "file": "./assets/voice/mr/MR_U02.mp3"
+    },
+    {
+      "id": "MR_U03",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Thrusters garam jhalet. Chal bhau, aaj physics vaakvuya!",
+      "durationSec": 4.08,
+      "file": "./assets/voice/mr/MR_U03.mp3"
+    },
+    {
+      "id": "MR_U04",
+      "category": "GRAVITY_SWITCH",
+      "tone": "SURPRISED",
+      "text": "Gurutvaakarshanachi disha badalli. Aata var hech khaali aahe.",
+      "durationSec": 4.44,
+      "file": "./assets/voice/mr/MR_U04.mp3"
+    },
+    {
+      "id": "MR_U05",
+      "category": "GRAVITY_SWITCH",
+      "tone": "EXCITED",
+      "text": "Navvad ansh firla. Aata bhintivarun dhaav bhau.",
+      "durationSec": 3.58,
+      "file": "./assets/voice/mr/MR_U05.mp3"
+    },
+    {
+      "id": "MR_U06",
+      "category": "GRAVITY_SWITCH",
+      "tone": "DIRECT",
+      "text": "Kshitij ulta jhala. Sambhalun chal, chakkar yeun padshil.",
+      "durationSec": 7.2,
+      "file": "./assets/voice/mr/MR_U06.mp3"
+    },
+    {
+      "id": "MR_U07",
+      "category": "JUMP_MOVE",
+      "tone": "EXCITED",
+      "text": "Kaay bhaari udi marlis! Ekdam perfect timing.",
+      "durationSec": 4.24,
+      "file": "./assets/voice/mr/MR_U07.mp3"
+    },
+    {
+      "id": "MR_U08",
+      "category": "JUMP_MOVE",
+      "tone": "DIRECT",
+      "text": "Laamb udi aahe. Button thoda dharun thev, aaramat paar hoshil.",
+      "durationSec": 6.48,
+      "file": "./assets/voice/mr/MR_U08.mp3"
+    },
+    {
+      "id": "MR_U09",
+      "category": "JUMP_MOVE",
+      "tone": "IMPRESSED",
+      "text": "Mast landing! Ek inchahi ghasarla nahis.",
+      "durationSec": 4.1,
+      "file": "./assets/voice/mr/MR_U09.mp3"
+    },
+    {
+      "id": "MR_U10",
+      "category": "COLLECT_ITEM",
+      "tone": "DIRECT",
+      "text": "Armor shield suru aahe. Ek phatka aaramat jhelun gheil.",
+      "durationSec": 5.1,
+      "file": "./assets/voice/mr/MR_U10.mp3"
+    },
+    {
+      "id": "MR_U11",
+      "category": "COLLECT_ITEM",
+      "tone": "EXCITED",
+      "text": "Aero thruster cha boost milala. Aata aankhi unch ud.",
+      "durationSec": 4.58,
+      "file": "./assets/voice/mr/MR_U11.mp3"
+    },
+    {
+      "id": "MR_U12",
+      "category": "COLLECT_ITEM",
+      "tone": "EXCITED",
+      "text": "Magnetic field suru! Javalche coin khechle jaat aahet.",
+      "durationSec": 4.54,
+      "file": "./assets/voice/mr/MR_U12.mp3"
+    },
+    {
+      "id": "MR_U13",
+      "category": "TUTORIAL_STEP",
+      "tone": "DIRECT",
+      "text": "Orange zone veg vaadhvto, aani Indigo zone achuk control deto.",
+      "durationSec": 5.52,
+      "file": "./assets/voice/mr/MR_U13.mp3"
+    },
+    {
+      "id": "MR_U14",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "ANGRY",
+      "text": "Saavadh raha! Hunter drone ne apla signal pakadla aahe.",
+      "durationSec": 4.62,
+      "file": "./assets/voice/mr/MR_U14.mp3"
+    },
+    {
+      "id": "MR_U15",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "DIRECT",
+      "text": "Ishaara! Javalach gravity well cha odha vaadhtoy.",
+      "durationSec": 5.02,
+      "file": "./assets/voice/mr/MR_U15.mp3"
+    },
+    {
+      "id": "MR_U16",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "SURPRISED",
+      "text": "Don pixel varun vaachlo! Majha jeev gelach hota.",
+      "durationSec": 4.98,
+      "file": "./assets/voice/mr/MR_U16.mp3"
+    },
+    {
+      "id": "MR_U17",
+      "category": "COLLECT_ITEM",
+      "tone": "EXCITED",
+      "text": "Hirva bot apla dost aahe. Javal ja, boost deil.",
+      "durationSec": 4.3,
+      "file": "./assets/voice/mr/MR_U17.mp3"
+    },
+    {
+      "id": "MR_U18",
+      "category": "TAKING_DAMAGE",
+      "tone": "SARCASTIC",
+      "text": "Shield ne vaachavla bhau, nahitar khaali-ch hoto aata.",
+      "durationSec": 3.12,
+      "file": "./assets/voice/mr/MR_U18.mp3"
+    },
+    {
+      "id": "MR_U19",
+      "category": "TAKING_DAMAGE",
+      "tone": "SARCASTIC",
+      "text": "Ground samor hota aani tu thet space madhe udi marlis.",
+      "durationSec": 5.26,
+      "file": "./assets/voice/mr/MR_U19.mp3"
+    },
+    {
+      "id": "MR_U20",
+      "category": "TAKING_DAMAGE",
+      "tone": "SARCASTIC",
+      "text": "Khaali padun ashi acting nako karu ki plan haach hota.",
+      "durationSec": 4.54,
+      "file": "./assets/voice/mr/MR_U20.mp3"
+    },
+    {
+      "id": "MR_U21",
+      "category": "TAKING_DAMAGE",
+      "tone": "CURIOUS",
+      "text": "Kharach saang, he jaanun bujhun kelas ki bot slip jhala?",
+      "durationSec": 3.94,
+      "file": "./assets/voice/mr/MR_U21.mp3"
+    },
+    {
+      "id": "MR_U22",
+      "category": "RESTART",
+      "tone": "DISAPPOINTED",
+      "text": "Chhan, parat zero varun. Aata tar chakkar pan yet nahiye.",
+      "durationSec": 5.36,
+      "file": "./assets/voice/mr/MR_U22.mp3"
+    },
+    {
+      "id": "MR_U23",
+      "category": "RESTART",
+      "tone": "SARCASTIC",
+      "text": "Ya world madhe fall damage nahi, pan ego damage 100% aahe!",
+      "durationSec": 4.92,
+      "file": "./assets/voice/mr/MR_U23.mp3"
+    },
+    {
+      "id": "MR_U24",
+      "category": "RESTART",
+      "tone": "SARCASTIC",
+      "text": "Parat tech thikaan? Tya block var tujha naav lihun thevla aahe ka?",
+      "durationSec": 3.92,
+      "file": "./assets/voice/mr/MR_U24.mp3"
+    },
+    {
+      "id": "MR_U25",
+      "category": "RESTART",
+      "tone": "FRUSTRATED",
+      "text": "Are bhau, same chuk kiti vela karnar? Kambar tutli respawn karun.",
+      "durationSec": 5.96,
+      "file": "./assets/voice/mr/MR_U25.mp3"
+    },
+    {
+      "id": "MR_U26",
+      "category": "GRAVITY_SWITCH",
+      "tone": "FRUSTRATED",
+      "text": "Chukich button dablans! Ha gravity switch aahe, DJ mixer nahi.",
+      "durationSec": 6.16,
+      "file": "./assets/voice/mr/MR_U26.mp3"
+    },
+    {
+      "id": "MR_U27",
+      "category": "GAME_OVER",
+      "tone": "SARCASTIC",
+      "text": "Are jhoplas ka? Game suru aahe, mi ithe ubha aahe.",
+      "durationSec": 3.88,
+      "file": "./assets/voice/mr/MR_U27.mp3"
+    },
+    {
+      "id": "MR_U28",
+      "category": "UNLOCK_LEVEL",
+      "tone": "EXCITED",
+      "text": "Sagle coin milale! Exit portal ughadla aahe.",
+      "durationSec": 3.2,
+      "file": "./assets/voice/mr/MR_U28.mp3"
+    },
+    {
+      "id": "MR_U29",
+      "category": "TAKING_DAMAGE",
+      "tone": "CONFUSED",
+      "text": "Ek minute, screen var button dablas na tu ki khaali baghat phone vaparat hotas?",
+      "durationSec": 9.06,
+      "file": "./assets/voice/mr/MR_U29.mp3"
+    },
+    {
+      "id": "MR_U30",
+      "category": "RESTART",
+      "tone": "CONFUSED",
+      "text": "Thamb, mi mojayla suru kela hota, pan aata count pan confuse jhalay majha!",
+      "durationSec": 9.48,
+      "file": "./assets/voice/mr/MR_U30.mp3"
+    },
+    {
+      "id": "MR_U31",
+      "category": "RESTART",
+      "tone": "SARCASTIC",
+      "text": "Are baba, maagcha round cha footage dakhvu ka? Agdi ditto copy marlis!",
+      "durationSec": 9.26,
+      "file": "./assets/voice/mr/MR_U31.mp3"
+    },
+    {
+      "id": "MR_U32",
+      "category": "VICTORY",
+      "tone": "SARCASTIC",
+      "text": "He bagh, tu game clear karnar aahes ki death counter cha world record todnar?",
+      "durationSec": 8.98,
+      "file": "./assets/voice/mr/MR_U32.mp3"
+    },
+    {
+      "id": "MR_U33",
+      "category": "RESTART",
+      "tone": "FRUSTRATED",
+      "text": "Paach minita aadhi pan tech kelas! Majhya coding la suddha aata raag yayla laglay!",
+      "durationSec": 9.3,
+      "file": "./assets/voice/mr/MR_U33.mp3"
+    },
+    {
+      "id": "MR_U34",
+      "category": "GAME_OVER",
+      "tone": "EXHAUSTED",
+      "text": "Majha aata saha vela respawn jhalay, thoda pause ghe bhau, paani piun ye.",
+      "durationSec": 9.78,
+      "file": "./assets/voice/mr/MR_U34.mp3"
+    },
+    {
+      "id": "MR_U35",
+      "category": "LEVEL_COMPLETE",
+      "tone": "CONFUSED",
+      "text": "He logic mala pan samajhla nahi, mi computer madhe rahun pan confuse jhaloy!",
+      "durationSec": 9.6,
+      "file": "./assets/voice/mr/MR_U35.mp3"
+    }
+  ]
+}

@@ -438,7 +438,14 @@ export class SpaceEnvironment {
                 }
             `,
         });
-        this.group.add(new THREE.Mesh(domeGeo, this.skyMat));
+        this.skyDome = new THREE.Mesh(domeGeo, this.skyMat);
+        this.group.add(this.skyDome);
+        this._skyFastTex = null;
+        this.skyBasicMat = new THREE.MeshBasicMaterial({
+            side: THREE.BackSide,
+            depthWrite: false,
+            fog: false,
+        });
 
         if (this.materialLib?.textures?.starFlare) {
             this.sunFlare = new THREE.Sprite(
@@ -1105,9 +1112,59 @@ export class SpaceEnvironment {
         }
     }
 
+    _bakeFastSkyTexture(b) {
+        if (typeof document === 'undefined') return null;
+        const w = 512;
+        const h = 256;
+        const canvas = this._skyCanvas || document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        this._skyCanvas = canvas;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+
+        const hex = (n) => `#${(n & 0xffffff).toString(16).padStart(6, '0')}`;
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0.0, hex(b.top));
+        grad.addColorStop(0.45, hex(b.mid));
+        grad.addColorStop(0.68, hex(b.horizon));
+        grad.addColorStop(1.0, hex(b.top));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Soft diagonal Milky Way nebula clouds (zero per-pixel fBM cost at runtime!)
+        const drawGlow = (x, y, r, colorHex, alpha) => {
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+            const rC = (colorHex >> 16) & 255;
+            const gC = (colorHex >> 8) & 255;
+            const bC = colorHex & 255;
+            g.addColorStop(0, `rgba(${rC},${gC},${bC},${alpha})`);
+            g.addColorStop(1, `rgba(${rC},${gC},${bC},0)`);
+            ctx.fillStyle = g;
+            ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        };
+        drawGlow(w * 0.25, h * 0.38, 120, b.nebulaA, 0.32);
+        drawGlow(w * 0.56, h * 0.42, 140, b.nebulaB, 0.24);
+        drawGlow(w * 0.78, h * 0.32, 110, b.aurora, 0.22);
+        drawGlow(w * 0.14, h * 0.50, 100, b.aurora, 0.16);
+        drawGlow(w * 0.65, h * 0.30, 82, b.sunColor, 0.40);
+
+        if (this._skyFastTex) this._skyFastTex.dispose();
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        this._skyFastTex = tex;
+        if (this.skyBasicMat) {
+            this.skyBasicMat.map = tex;
+            this.skyBasicMat.needsUpdate = true;
+        }
+        return tex;
+    }
+
     setBiome(name = 'solar_dawn') {
         const b = BIOMES[name] || BIOMES.solar_dawn;
         this.biomeName = name;
+        this._bakeFastSkyTexture(b);
 
         if (this.scene.background) this.scene.background.setHex(b.fog);
         if (this.scene.fog) {
@@ -1183,6 +1240,9 @@ export class SpaceEnvironment {
             const rawDpr = window.devicePixelRatio || 1;
             const dpr = isLow ? 1.0 : (isUltra ? Math.min(rawDpr, 2.0) : (isHigh ? Math.min(rawDpr, 1.5) : Math.min(rawDpr, 1.25)));
             this.dustMat.uniforms.uPixelRatio.value = dpr;
+        }
+        if (this.skyDome) {
+            this.skyDome.material = isHigh ? this.skyMat : this.skyBasicMat;
         }
         if (this.sunFlare) {
             this.sunFlare.visible = !isLow;

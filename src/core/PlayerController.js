@@ -1351,6 +1351,93 @@ export function buildExplorerRig(customization = {}, opts = {}) {
     syncArchetype(cid);
     if (opts.materialLib) setMaterialLib(opts.materialLib);
 
+    // Batch direct static meshes inside each articulated bone pivot to cut draw calls (~172 -> ~55)
+    // while keeping every joint, class swap, armor overlay, and animation 100% identical.
+    {
+        const excludeObjs = new Set([
+            visorMesh, faceMesh, leftFlame, rightFlame, leftCoreFlame, rightCoreFlame,
+            jetpackGlowRing, antennaTip, shieldGroup, aeroGroup, magnetGroup, slowRing,
+            respawnRing, guideArrow, ...sprinterFinGlows, ...titanEmitters,
+        ].filter(Boolean));
+        for (const arr of Object.values(classMeshes)) {
+            for (const o of arr) excludeObjs.add(o);
+        }
+        const bonePivots = [
+            pelvisGroup, upperBodyPivot, headPivot, backpackGroup,
+            leftArmRig.armPivot, rightArmRig.armPivot,
+            leftArmRig.elbowPivot, rightArmRig.elbowPivot,
+            leftLegRig.legPivot, rightLegRig.legPivot,
+            leftLegRig.kneePivot, rightLegRig.kneePivot,
+        ];
+        const vp = new THREE.Vector3();
+        const vn = new THREE.Vector3();
+        const nm = new THREE.Matrix3();
+        const disposedGeos = new Set();
+
+        for (const pivot of bonePivots) {
+            if (!pivot) continue;
+            const buckets = new Map();
+            for (const ch of pivot.children) {
+                if (!ch.isMesh || excludeObjs.has(ch) || !ch.material || Array.isArray(ch.material)) continue;
+                const g = ch.geometry;
+                if (!g?.attributes?.position || !g?.attributes?.normal) continue;
+                const k = `${ch.material.uuid}_${ch.castShadow ? 1 : 0}_${ch.receiveShadow ? 1 : 0}`;
+                if (!buckets.has(k)) buckets.set(k, { mat: ch.material, cast: ch.castShadow, recv: ch.receiveShadow, list: [] });
+                buckets.get(k).list.push(ch);
+            }
+            const toRemove = [];
+            for (const b of buckets.values()) {
+                if (b.list.length < 2) continue;
+                let total = 0;
+                for (const m of b.list) total += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count;
+                const pos = new Float32Array(total * 3);
+                const nor = new Float32Array(total * 3);
+                const uvs = new Float32Array(total * 2);
+                let off = 0;
+                for (const m of b.list) {
+                    m.updateMatrix();
+                    nm.getNormalMatrix(m.matrix);
+                    const g = m.geometry;
+                    const pA = g.attributes.position;
+                    const nA = g.attributes.normal;
+                    const uA = g.attributes.uv;
+                    const idx = g.index;
+                    const count = idx ? idx.count : pA.count;
+                    for (let i = 0; i < count; i++) {
+                        const vi = idx ? idx.getX(i) : i;
+                        vp.fromBufferAttribute(pA, vi).applyMatrix4(m.matrix);
+                        vn.fromBufferAttribute(nA, vi).applyMatrix3(nm).normalize();
+                        const o3 = (off + i) * 3;
+                        pos[o3] = vp.x; pos[o3 + 1] = vp.y; pos[o3 + 2] = vp.z;
+                        nor[o3] = vn.x; nor[o3 + 1] = vn.y; nor[o3 + 2] = vn.z;
+                        if (uA) {
+                            const o2 = (off + i) * 2;
+                            uvs[o2] = uA.getX(vi); uvs[o2 + 1] = uA.getY(vi);
+                        }
+                    }
+                    off += count;
+                    toRemove.push(m);
+                }
+                const mg = new THREE.BufferGeometry();
+                mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+                mg.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+                const mm = new THREE.Mesh(mg, b.mat);
+                mm.castShadow = b.cast;
+                mm.receiveShadow = b.recv;
+                pivot.add(mm);
+            }
+            for (const m of toRemove) {
+                disposedGeos.add(m.geometry);
+                pivot.remove(m);
+            }
+        }
+        // Only dispose geometries no longer referenced by any live mesh
+        const stillUsed = new Set();
+        root.traverse((o) => { if (o.geometry) stillUsed.add(o.geometry); });
+        disposedGeos.forEach((g) => { if (!stillUsed.has(g)) g.dispose(); });
+    }
+
     const dispose = () => {
         const geos = new Set();
         const mats = new Set();

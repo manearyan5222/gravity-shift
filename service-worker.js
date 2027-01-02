@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gravity-shift-shell-v13';
+const CACHE_NAME = 'gravity-shift-shell-v14';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -10,7 +10,12 @@ const PRECACHE_URLS = [
   './vendor/three.module.min.js',
   './src/main.js',
   './src/audio/CharacterVoiceBank.js',
+  './src/audio/UserVoiceBanks.js',
   './assets/voice/pilot/manifest.json',
+  './assets/voice/hi/manifest.json',
+  './assets/voice/mr/manifest.json',
+  './assets/voice/hi/HI_U01.mp3',
+  './assets/voice/mr/MR_U01.mp3',
   './assets/voice/pilot/VS_WEL_01.mp3',
 ];
 

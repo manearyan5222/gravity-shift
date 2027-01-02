@@ -504,13 +504,12 @@ export class GameManager {
                 this.ui.setDialogueLanguage(applied);
                 this.audio.playMenuClick();
                 if (this.audio.getPopupMessagesEnabled()) {
-                    this.ui.showVoiceCaption(
-                        applied === 'marathi'
-                            ? 'Marathi active! Chal suru karuya!'
-                            : 'Hindi active! Chal shuru karte hain!',
-                        'GENUINELY_IMPRESSED',
-                        2.6
-                    );
+                    const msg = applied === 'marathi'
+                        ? 'Marathi voice active! Chal suru karuya!'
+                        : (applied === 'english'
+                            ? 'English Pilot voice active!'
+                            : 'Hindi voice active! Chal shuru karte hain!');
+                    this.ui.showVoiceCaption(msg, 'GENUINELY_IMPRESSED', 2.6);
                 }
             },
             onToggleMusicMute: () => {
@@ -1688,6 +1687,9 @@ export class GameManager {
                 : (clean === 'ULTRA' ? Math.min(rawDpr, 2.0) : Math.min(rawDpr, 1.5)));
         this.renderer.setPixelRatio(dpr);
         this.renderer.shadowMap.enabled = clean !== 'LOW';
+        if (typeof document !== 'undefined' && document.body) {
+            document.body.classList.toggle('perf-low', clean === 'LOW');
+        }
         this.postProcessor.setQuality(clean);
         this.postProcessor.resize(window.innerWidth, window.innerHeight);
         this.environment.setQuality(clean);
@@ -1698,15 +1700,17 @@ export class GameManager {
     setQualityMode(quality) {
         const mode = quality === 'LOW' || quality === 'MEDIUM' || quality === 'HIGH' || quality === 'ULTRA' ? quality : 'AUTO';
         this.qualityMode = mode;
-        this._perfWarmup = 2.0;
+        this._perfWarmup = 1.2;
         this._perfAccum = 0;
         this._perfFrames = 0;
         this._perfSlowStreak = 0;
         this._adaptiveDprScale = 1.0;
         if (mode === 'AUTO') {
-            const isLowMem = (navigator.deviceMemory && navigator.deviceMemory <= 4)
-                || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && this.touchControls?.isTouchDevice);
-            const startTier = isLowMem ? 'LOW' : (this.touchControls?.isTouchDevice ? 'MEDIUM' : 'HIGH');
+            const isLowSpec = (navigator.deviceMemory && navigator.deviceMemory <= 4)
+                || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+                || Boolean(this.touchControls?.isTouchDevice);
+            // Default safely to LOW on phones / low-spec laptops and MEDIUM on desktops for smooth 60 FPS!
+            const startTier = isLowSpec ? 'LOW' : 'MEDIUM';
             this._applyEffectiveQuality(startTier);
         } else {
             this._applyEffectiveQuality(mode);
@@ -1728,32 +1732,28 @@ export class GameManager {
         if (rawDt <= 0 || rawDt > 0.25) return; // ignore tab-switch spikes
         this._perfAccum += rawDt;
         this._perfFrames += 1;
-        if (this._perfAccum >= 1.25) {
+        if (this._perfAccum >= 0.9) {
             const avgMs = (this._perfAccum / this._perfFrames) * 1000;
             this._lastAvgFrameMs = avgMs;
             this._perfAccum = 0;
             this._perfFrames = 0;
-            if (avgMs > 30.0) {
-                this._perfSlowStreak += 1;
-                if (this._perfSlowStreak >= 2) {
-                    if (this.effectiveQuality !== 'LOW') {
-                        const nextTier = this.effectiveQuality === 'ULTRA'
-                            ? 'HIGH'
-                            : (this.effectiveQuality === 'HIGH' ? 'MEDIUM' : 'LOW');
-                        this._applyEffectiveQuality(nextTier);
-                        this._perfSlowStreak = 0;
-                        this._perfWarmup = 2.5;
-                        this.ui.showBanner(`Auto-Performance → ${nextTier} for smoother FPS`, '#38bdf8', 1.8);
-                    } else if (avgMs > 38.0 && (this._adaptiveDprScale || 1.0) > 0.78) {
-                        this._adaptiveDprScale = Math.max(0.75, (this._adaptiveDprScale || 1.0) - 0.12);
-                        this.renderer.setPixelRatio(this._adaptiveDprScale);
-                        if (this.environment.dustMat?.uniforms?.uPixelRatio) {
-                            this.environment.dustMat.uniforms.uPixelRatio.value = this._adaptiveDprScale;
-                        }
-                        this.postProcessor.resize(window.innerWidth, window.innerHeight);
-                        this._perfSlowStreak = 0;
-                        this._perfWarmup = 2.5;
+            if (avgMs > 28.0) {
+                if (this.effectiveQuality !== 'LOW') {
+                    const nextTier = this.effectiveQuality === 'ULTRA'
+                        ? 'HIGH'
+                        : (this.effectiveQuality === 'HIGH' ? 'MEDIUM' : 'LOW');
+                    this._applyEffectiveQuality(nextTier);
+                    this._perfSlowStreak = 0;
+                    this._perfWarmup = 1.6;
+                    this.ui.showBanner(`Auto-Performance → ${nextTier} for smoother FPS`, '#38bdf8', 1.8);
+                } else if (avgMs > 30.0 && (this._adaptiveDprScale || 1.0) > 0.78) {
+                    this._adaptiveDprScale = Math.max(0.75, (this._adaptiveDprScale || 1.0) - 0.12);
+                    this.renderer.setPixelRatio(this._adaptiveDprScale);
+                    if (this.environment.dustMat?.uniforms?.uPixelRatio) {
+                        this.environment.dustMat.uniforms.uPixelRatio.value = this._adaptiveDprScale;
                     }
+                    this.postProcessor.resize(window.innerWidth, window.innerHeight);
+                    this._perfWarmup = 1.8;
                 }
             } else {
                 this._perfSlowStreak = 0;

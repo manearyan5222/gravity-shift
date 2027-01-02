@@ -524,7 +524,13 @@ export class UIManager {
     setDialogueLanguage(lang) {
         if (this.el.dialogueLangSelect) {
             const val = String(lang || '').toLowerCase();
-            this.el.dialogueLangSelect.value = (val === 'marathi' || val === 'marnglish' || val === 'mr') ? 'marathi' : 'hindi';
+            if (val === 'marathi' || val === 'marnglish' || val === 'mr') {
+                this.el.dialogueLangSelect.value = 'marathi';
+            } else if (val === 'english' || val === 'en' || val === 'pilot') {
+                this.el.dialogueLangSelect.value = 'english';
+            } else {
+                this.el.dialogueLangSelect.value = 'hindi';
+            }
         }
     }
 

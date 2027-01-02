@@ -182,7 +182,7 @@ export class PostProcessor {
             const bw = Math.max(2, Math.floor(rw * bloomScale));
             const bh = Math.max(2, Math.floor(rh * bloomScale));
 
-            const useHalf = this.renderer.capabilities.isWebGL2;
+            const useHalf = this.renderer.capabilities.isWebGL2 && (this.quality === 'HIGH' || this.quality === 'ULTRA');
             const rtOpts = {
                 type: useHalf ? THREE.HalfFloatType : THREE.UnsignedByteType,
                 minFilter: THREE.LinearFilter,

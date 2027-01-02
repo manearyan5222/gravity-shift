@@ -1,0 +1,246 @@
+{
+  "language": "hindi",
+  "count": 30,
+  "clips": [
+    {
+      "id": "HI_U01",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Gravity Shift ke system chalu hain. Pilot, suit taiyaar hai!",
+      "durationSec": 3.76,
+      "file": "./assets/voice/hi/HI_U01.mp3"
+    },
+    {
+      "id": "HI_U02",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Swagat hai Aryan ki Orbital Express mein. Yahan chhat bhi farsh ban sakti hai!",
+      "durationSec": 4.07,
+      "file": "./assets/voice/hi/HI_U02.mp3"
+    },
+    {
+      "id": "HI_U03",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Thrusters garam hain. Chal bhai, aaj physics modte hain!",
+      "durationSec": 4.93,
+      "file": "./assets/voice/hi/HI_U03.mp3"
+    },
+    {
+      "id": "HI_U04",
+      "category": "WELCOME_START",
+      "tone": "DIRECT",
+      "text": "Orbital link active! Sector chun aur launch ho ja.",
+      "durationSec": 2.65,
+      "file": "./assets/voice/hi/HI_U04.mp3"
+    },
+    {
+      "id": "HI_U05",
+      "category": "GRAVITY_SWITCH",
+      "tone": "SURPRISED",
+      "text": "Gravity ki disha badal gayi! Ab upar hi neeche hai.",
+      "durationSec": 4.52,
+      "file": "./assets/voice/hi/HI_U05.mp3"
+    },
+    {
+      "id": "HI_U06",
+      "category": "GRAVITY_SWITCH",
+      "tone": "EXCITED",
+      "text": "Nabbe degree rotate! Ab deewar par daud bhai.",
+      "durationSec": 2.63,
+      "file": "./assets/voice/hi/HI_U06.mp3"
+    },
+    {
+      "id": "HI_U07",
+      "category": "JUMP_MOVE",
+      "tone": "EXCITED",
+      "text": "Lambi chhalang! Hold karke rakh, seedha paar ho jayega.",
+      "durationSec": 3.49,
+      "file": "./assets/voice/hi/HI_U07.mp3"
+    },
+    {
+      "id": "HI_U08",
+      "category": "COLLECT_ITEM",
+      "tone": "DIRECT",
+      "text": "Armor shield chalu hai. Ek takkar aaram se jhel legi.",
+      "durationSec": 3.04,
+      "file": "./assets/voice/hi/HI_U08.mp3"
+    },
+    {
+      "id": "HI_U09",
+      "category": "COLLECT_ITEM",
+      "tone": "EXCITED",
+      "text": "Magnetic field on! Paas ke coin khinch rahe hain.",
+      "durationSec": 2.78,
+      "file": "./assets/voice/hi/HI_U09.mp3"
+    },
+    {
+      "id": "HI_U10",
+      "category": "TUTORIAL_STEP",
+      "tone": "DIRECT",
+      "text": "Orange zone speed badhata hai, aur indigo zone sateek control deta hai.",
+      "durationSec": 4.7,
+      "file": "./assets/voice/hi/HI_U10.mp3"
+    },
+    {
+      "id": "HI_U11",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "ANGRY",
+      "text": "Savdhaan! Hunter drone ne apna signal pakad liya!",
+      "durationSec": 3.39,
+      "file": "./assets/voice/hi/HI_U11.mp3"
+    },
+    {
+      "id": "HI_U12",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "DIRECT",
+      "text": "Chetavni! Paas mein gravity well ka khinchav badh raha hai.",
+      "durationSec": 3.62,
+      "file": "./assets/voice/hi/HI_U12.mp3"
+    },
+    {
+      "id": "HI_U13",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "SURPRISED",
+      "text": "Arre do pixel se bache! Meri jaan nikal gayi thi.",
+      "durationSec": 2.86,
+      "file": "./assets/voice/hi/HI_U13.mp3"
+    },
+    {
+      "id": "HI_U14",
+      "category": "COLLECT_ITEM",
+      "tone": "EXCITED",
+      "text": "Hara wala bot apna dost hai. Paas ja, boost dega!",
+      "durationSec": 3.96,
+      "file": "./assets/voice/hi/HI_U14.mp3"
+    },
+    {
+      "id": "HI_U15",
+      "category": "TAKING_DAMAGE",
+      "tone": "SARCASTIC",
+      "text": "Laat khai na shield ne! Bach gaya bhai.",
+      "durationSec": 2.66,
+      "file": "./assets/voice/hi/HI_U15.mp3"
+    },
+    {
+      "id": "HI_U16",
+      "category": "TAKING_DAMAGE",
+      "tone": "SARCASTIC",
+      "text": "Wah, gravity toh thi hi, tune neeche ka shortcut bhi le liya.",
+      "durationSec": 3.16,
+      "file": "./assets/voice/hi/HI_U16.mp3"
+    },
+    {
+      "id": "HI_U17",
+      "category": "TAKING_DAMAGE",
+      "tone": "SARCASTIC",
+      "text": "Haan haan, neeche ka view bada pasand hai. Phir se dikha ek baar.",
+      "durationSec": 2.68,
+      "file": "./assets/voice/hi/HI_U17.mp3"
+    },
+    {
+      "id": "HI_U18",
+      "category": "TAKING_DAMAGE",
+      "tone": "CONFUSED",
+      "text": "Ek second, platform wahin tha. Jaan-bujhkar side maara na?",
+      "durationSec": 3.34,
+      "file": "./assets/voice/hi/HI_U18.mp3"
+    },
+    {
+      "id": "HI_U19",
+      "category": "TAKING_DAMAGE",
+      "tone": "SARCASTIC",
+      "text": "Haath chhoot gaya tha, ya dimaag ne logout kar diya?",
+      "durationSec": 3.14,
+      "file": "./assets/voice/hi/HI_U19.mp3"
+    },
+    {
+      "id": "HI_U20",
+      "category": "RESTART",
+      "tone": "SARCASTIC",
+      "text": "Phir se wahi jagah? Us edge pe tera kiraya baaki hai kya?",
+      "durationSec": 3.9,
+      "file": "./assets/voice/hi/HI_U20.mp3"
+    },
+    {
+      "id": "HI_U21",
+      "category": "RESTART",
+      "tone": "DISAPPOINTED",
+      "text": "Ye checkpoint ab mera permanent address ban chuka hai.",
+      "durationSec": 3.14,
+      "file": "./assets/voice/hi/HI_U21.mp3"
+    },
+    {
+      "id": "HI_U22",
+      "category": "RESTART",
+      "tone": "FRUSTRATED",
+      "text": "Respawn animation ab mere sapnon mein aane laga hai, band kar bhai.",
+      "durationSec": 3.84,
+      "file": "./assets/voice/hi/HI_U22.mp3"
+    },
+    {
+      "id": "HI_U23",
+      "category": "RESTART",
+      "tone": "DISAPPOINTED",
+      "text": "Itni baar respawn hua hoon ki pixel se bharosa uth gaya.",
+      "durationSec": 3.3,
+      "file": "./assets/voice/hi/HI_U23.mp3"
+    },
+    {
+      "id": "HI_U24",
+      "category": "RESTART",
+      "tone": "SARCASTIC",
+      "text": "Arre baba, pichle round ka footage dikhaun? Ditto copy maari tune!",
+      "durationSec": 3.4,
+      "file": "./assets/voice/hi/HI_U24.mp3"
+    },
+    {
+      "id": "HI_U25",
+      "category": "GRAVITY_SWITCH",
+      "tone": "FRUSTRATED",
+      "text": "Galat switch tha bhai! Ye gravity pad hai, DJ deck nahi.",
+      "durationSec": 3.54,
+      "file": "./assets/voice/hi/HI_U25.mp3"
+    },
+    {
+      "id": "HI_U26",
+      "category": "GAME_OVER",
+      "tone": "SARCASTIC",
+      "text": "Oye, so gaya kya? Game abhi chalu hai, main khada hoon.",
+      "durationSec": 3.26,
+      "file": "./assets/voice/hi/HI_U26.mp3"
+    },
+    {
+      "id": "HI_U27",
+      "category": "GAME_OVER",
+      "tone": "EXHAUSTED",
+      "text": "Developer ko bol, mujhe ek accha sa break de de.",
+      "durationSec": 2.74,
+      "file": "./assets/voice/hi/HI_U27.mp3"
+    },
+    {
+      "id": "HI_U28",
+      "category": "UNLOCK_LEVEL",
+      "tone": "EXCITED",
+      "text": "Saare coin mil gaye! Exit portal khul gaya hai.",
+      "durationSec": 2.5,
+      "file": "./assets/voice/hi/HI_U28.mp3"
+    },
+    {
+      "id": "HI_U29",
+      "category": "LEVEL_COMPLETE",
+      "tone": "EXCITED",
+      "text": "Sector clear! Kya zabardast run tha bhai.",
+      "durationSec": 3.96,
+      "file": "./assets/voice/hi/HI_U29.mp3"
+    },
+    {
+      "id": "HI_U30",
+      "category": "VICTORY",
+      "tone": "IMPRESSED",
+      "text": "Mission poora! Aaj toh record tod diya tune.",
+      "durationSec": 3.36,
+      "file": "./assets/voice/hi/HI_U30.mp3"
+    }
+  ]
+}

@@ -25,6 +25,7 @@ export class AudioManager {
 
         this.voice = new VoiceManager(this);
         this.dialogue = new DialogueManager(this);
+        this.voice.setLanguage(this.dialogue.getLanguage());
 
         this.musicStarted = false;
         this.musicTimer = null;
@@ -216,11 +217,16 @@ export class AudioManager {
     }
 
     setDialogueLanguage(lang) {
-        return this.dialogue.setLanguage(lang);
+        const clean = String(lang || '').toLowerCase();
+        const resolved = (clean === 'english' || clean === 'en' || clean === 'pilot')
+            ? 'english'
+            : this.dialogue.setLanguage(clean);
+        this.voice.setLanguage(resolved);
+        return resolved;
     }
 
     getDialogueLanguage() {
-        return this.dialogue.getLanguage();
+        return this.voice.language || this.dialogue.getLanguage();
     }
 
     setIntensity(level) {
