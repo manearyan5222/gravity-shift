@@ -103,7 +103,8 @@ export class GamepadReceiver {
         const ly = dz(gp.axes?.[3] ?? 0);
 
         this._moveX = mx;
-        this._moveY = my;
+        // Standard HID / Gamepad Y axis is negative-up; negate so stick UP = +1 forward across all 6 gravity axes
+        this._moveY = -my;
 
         if (lx !== 0 || ly !== 0) {
             const scale = 280 * Math.min(0.05, Math.max(0.004, dt || 0.016));
@@ -148,7 +149,10 @@ export class GamepadReceiver {
             if (justPressed(7)) this.handlers.onManualGravity?.('BACKWARD');
             if (justPressed(2)) this.handlers.onView?.();
             if (justPressed(9)) this.handlers.onPause?.();
-            if (justPressed(10)) this.handlers.onShift?.();
+            if (justPressed(10)) this.handlers.onRestart?.();
+            if (justPressed(11)) this.handlers.onNextLevel?.();
+            if (justPressed(12)) this.handlers.onRetry?.();
+            if (justPressed(13)) this.handlers.onMenu?.();
         }
 
         const len = Math.min(this._prevButtons.length, gp.buttons ? gp.buttons.length : 0);

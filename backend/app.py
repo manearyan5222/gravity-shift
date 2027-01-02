@@ -11,7 +11,6 @@ from .db import run_migrations
 from .routes_auth import router as auth_router
 from .routes_profile import router as profile_router
 from .multiplayer import router as multiplayer_router, ws_router as multiplayer_ws_router
-from .controller_ws import router as controller_router, ws_router as controller_ws_router
 
 
 @asynccontextmanager
@@ -74,13 +73,6 @@ app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(multiplayer_router)
 app.include_router(multiplayer_ws_router)
-app.include_router(controller_router)
-app.include_router(controller_ws_router)
-
-
-@app.get('/controller')
-def serve_controller_page():
-    return FileResponse(PROJECT_ROOT / 'controller.html', media_type='text/html')
 
 
 @app.get('/privacy', response_class=HTMLResponse)
@@ -121,6 +113,11 @@ def serve_root():
 @app.get('/index.html')
 def serve_index():
     return FileResponse(PROJECT_ROOT / 'index.html', media_type='text/html')
+
+
+@app.get('/bt_controller.html')
+def serve_bt_controller():
+    return FileResponse(PROJECT_ROOT / 'bt_controller.html', media_type='text/html')
 
 
 @app.get('/manifest.webmanifest')

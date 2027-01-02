@@ -268,7 +268,7 @@
                     </button>
                     <button id="btn-phone-controller" class="btn btn-tile btn-util">
                         <svg class="util-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 18h.01"/></svg>
-                        <span class="util-copy"><strong>Phone Pad</strong><small>QR Controller</small></span>
+                        <span class="util-copy"><strong>Bluetooth Pad</strong><small>Android Gamepad</small></span>
                     </button>
                     <button id="btn-settings" class="btn btn-tile btn-util">
                         <svg class="util-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
@@ -416,51 +416,28 @@
         </div>
     </div>
 
-    <!-- PHONE-AS-CONTROLLER PAIRING -->
+    <!-- BLUETOOTH GAMEPAD (WI-FI PAIRING REMOVED) -->
     <div id="screen-phone-pair" class="overlay-screen hidden">
-        <div class="panel wide-panel">
-            <div class="eyebrow">WIRELESS GAMEPAD • ZERO VIDEO STREAMING</div>
-            <h2 class="section-title">Phone-as-Controller</h2>
-            <p class="subtitle">Display runs on PC while your phone acts as a low-latency wireless controller over Bluetooth or Wi-Fi.</p>
+        <div class="panel menu-panel">
+            <div class="eyebrow">WIRELESS BLUETOOTH HID • ZERO WI-FI</div>
+            <h2 class="section-title">Bluetooth Gamepad</h2>
+            <p class="subtitle">Connect any standard Bluetooth controller (Xbox, PlayStation, generic) or open Bluetooth Pad mode inside the GRAVITY SHIFT Android APK (Android 9+).</p>
 
-            <div id="phone-bt-banner" class="hidden" style="margin:0 0 12px;padding:12px 14px;border-radius:12px;background:rgba(14,165,233,0.14);border:1px solid rgba(56,189,248,0.55);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div id="phone-bt-banner" class="hidden" style="margin:0 0 14px;padding:12px 14px;border-radius:12px;background:rgba(14,165,233,0.14);border:1px solid rgba(56,189,248,0.55);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
                 <div style="text-align:left">
-                    <div style="font-size:12px;font-weight:800;color:#7dd3fc;letter-spacing:0.06em">RECOMMENDED • ZERO WI-FI / ZERO FIREWALL</div>
-                    <div style="font-size:12.5px;color:#e2e8f0">Turn this Android phone into a direct Bluetooth gamepad for your PC.</div>
+                    <div style="font-size:12px;font-weight:800;color:#7dd3fc;letter-spacing:0.06em">ANDROID APK • DIRECT BLUETOOTH HID</div>
+                    <div style="font-size:12.5px;color:#e2e8f0">Turn this phone into a wireless Bluetooth gamepad for your PC.</div>
                 </div>
                 <button id="btn-open-bt-gamepad" class="btn btn-primary" type="button">Open Bluetooth Controller</button>
             </div>
 
-            <div class="phone-pair-layout">
-                <div class="phone-qr-panel">
-                    <div class="stat-label" style="margin-bottom:6px;color:#38bdf8">OPTION 1 • SCAN QR WITH PHONE</div>
-                    <div id="phone-qr-box" class="phone-qr-box">
-                        <span style="color:#94a3b8;font-size:12px">Generating pairing QR...</span>
-                    </div>
-                    <div class="stat-label" style="margin-top:10px;color:#facc15">OPTION 2 • MANUAL PAIRING CODE</div>
-                    <div id="phone-pair-code" class="phone-pair-code">------</div>
-                </div>
-
-                <div class="phone-info-panel">
-                    <div id="phone-pair-status" class="auth-alert" role="status" aria-live="polite">Waiting for phone connection...</div>
-                    <div class="stat-label">PC PAIRING SERVER URL (OPTIONAL — AUTO WHEN USING SERVE.PY)</div>
-                    <input id="phone-server-url" class="setting-input" type="url" placeholder="http://192.168.x.x:8080" style="width:100%;text-align:left;font-size:12.5px;margin:4px 0 10px" />
-                    <div class="stat-label">LAN CONTROLLER URL (SAME WI-FI)</div>
-                    <code id="phone-pair-url" class="phone-url-box">Run start_phone_controller.bat (or python serve.py) on PC</code>
-                    <div class="phone-setup-notes">
-                        <strong>How to Pair Phone → PC:</strong>
-                        <ul>
-                            <li>On your PC, double-click <code>start_phone_controller.bat</code> (or run <code>python serve.py</code>). It opens the game at <code>http://127.0.0.1:8080</code> with a live QR code.</li>
-                            <li>Keep PC and phone on the <strong>same Wi-Fi</strong>, then scan the QR code with your phone camera.</li>
-                            <li>Allow inbound TCP port <code>8080</code> (private Wi-Fi only) in Windows Firewall if the phone times out.</li>
-                            <li>QR uses a short-lived 10-minute token only (never passwords or cookies).</li>
-                        </ul>
-                    </div>
-                    <div class="panel-footer" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">
-                        <button id="btn-phone-regenerate" class="btn btn-primary" type="button">Connect &amp; Generate QR</button>
-                        <button id="btn-phone-disconnect" class="btn btn-danger hidden" type="button">Disconnect Phone</button>
-                    </div>
-                </div>
+            <div class="phone-setup-notes" style="text-align:left;margin-bottom:14px">
+                <strong>Quick Setup:</strong>
+                <ul>
+                    <li>Pair your Android phone (inside the APK) or any Xbox/PS Bluetooth gamepad with your PC in system Bluetooth settings.</li>
+                    <li>Press any button on the gamepad — Gravity Shift auto-detects it via the browser Gamepad API.</li>
+                    <li>Controls: Left Stick Move • Right Stick Look • A/Cross Jump • B/Y/D-Pad 6-Axis Gravity • Start Pause • Screen panel for Restart, Try Again &amp; Next Level.</li>
+                </ul>
             </div>
 
             <div class="panel-footer">
@@ -821,9 +798,23 @@
                 <label class="setting-row">
                     <span>Message Language</span>
                     <select id="setting-dialogue-lang" class="setting-select">
-                        <option value="hindi">Hindi (Voice + Text)</option>
-                        <option value="marathi">Marathi (Voice + Text)</option>
-                        <option value="english">English (Pilot DSP)</option>
+                        <option value="english" selected>English (Default)</option>
+                        <option value="hindi">Hindi (Voice)</option>
+                        <option value="marathi">Marathi (Voice)</option>
+                    </select>
+                </label>
+                <label class="setting-row">
+                    <span>English Captions (HI/MR)</span>
+                    <select id="setting-en-captions" class="setting-select">
+                        <option value="ON" selected>On (English Text)</option>
+                        <option value="OFF">Off (Native Text)</option>
+                    </select>
+                </label>
+                <label class="setting-row">
+                    <span>Swipe Gravity Controls</span>
+                    <select id="setting-swipe-gravity" class="setting-select">
+                        <option value="OFF" selected>Off (Buttons Only)</option>
+                        <option value="ON">On (Swipe Open Screen)</option>
                     </select>
                 </label>
                 <label class="setting-row" id="setting-server-row">
@@ -1010,7 +1001,7 @@
             <h2 class="section-title">Game Paused</h2>
             <div class="menu-buttons">
                 <button id="btn-resume" class="btn btn-primary">Resume</button>
-                <button id="btn-pause-phone" class="btn">Phone Controller (QR)</button>
+                <button id="btn-pause-phone" class="btn">Bluetooth Gamepad</button>
                 <button id="btn-pause-restart" class="btn">Restart Level</button>
                 <button id="btn-pause-menu" class="btn btn-ghost">Main Menu</button>
             </div>

@@ -8,7 +8,8 @@
       "tone": "EXCITED",
       "text": "Gravity Shift ke system chalu hain. Pilot, suit taiyaar hai!",
       "durationSec": 3.76,
-      "file": "./assets/voice/hi/HI_U01.mp3"
+      "file": "./assets/voice/hi/HI_U01.mp3",
+      "captionEn": "Gravity Shift systems are online. Pilot, suit is ready!"
     },
     {
       "id": "HI_U02",
@@ -16,7 +17,8 @@
       "tone": "EXCITED",
       "text": "Swagat hai Aryan ki Orbital Express mein. Yahan chhat bhi farsh ban sakti hai!",
       "durationSec": 4.07,
-      "file": "./assets/voice/hi/HI_U02.mp3"
+      "file": "./assets/voice/hi/HI_U02.mp3",
+      "captionEn": "Welcome to Aryan's Orbital Express. Even the ceiling can become the floor here!"
     },
     {
       "id": "HI_U03",
@@ -24,7 +26,8 @@
       "tone": "EXCITED",
       "text": "Thrusters garam hain. Chal bhai, aaj physics modte hain!",
       "durationSec": 4.93,
-      "file": "./assets/voice/hi/HI_U03.mp3"
+      "file": "./assets/voice/hi/HI_U03.mp3",
+      "captionEn": "Thrusters are hot. Come on bro, let's bend physics today!"
     },
     {
       "id": "HI_U04",
@@ -32,7 +35,8 @@
       "tone": "DIRECT",
       "text": "Orbital link active! Sector chun aur launch ho ja.",
       "durationSec": 2.65,
-      "file": "./assets/voice/hi/HI_U04.mp3"
+      "file": "./assets/voice/hi/HI_U04.mp3",
+      "captionEn": "Orbital link active! Pick a sector and launch."
     },
     {
       "id": "HI_U05",
@@ -40,7 +44,8 @@
       "tone": "SURPRISED",
       "text": "Gravity ki disha badal gayi! Ab upar hi neeche hai.",
       "durationSec": 4.52,
-      "file": "./assets/voice/hi/HI_U05.mp3"
+      "file": "./assets/voice/hi/HI_U05.mp3",
+      "captionEn": "Gravity direction shifted! Up is down now."
     },
     {
       "id": "HI_U06",
@@ -48,7 +53,8 @@
       "tone": "EXCITED",
       "text": "Nabbe degree rotate! Ab deewar par daud bhai.",
       "durationSec": 2.63,
-      "file": "./assets/voice/hi/HI_U06.mp3"
+      "file": "./assets/voice/hi/HI_U06.mp3",
+      "captionEn": "Rotated ninety degrees! Now run along the wall, bro."
     },
     {
       "id": "HI_U07",
@@ -56,7 +62,8 @@
       "tone": "EXCITED",
       "text": "Lambi chhalang! Hold karke rakh, seedha paar ho jayega.",
       "durationSec": 3.49,
-      "file": "./assets/voice/hi/HI_U07.mp3"
+      "file": "./assets/voice/hi/HI_U07.mp3",
+      "captionEn": "Long jump! Hold it down and you'll clear the gap cleanly."
     },
     {
       "id": "HI_U08",
@@ -64,7 +71,8 @@
       "tone": "DIRECT",
       "text": "Armor shield chalu hai. Ek takkar aaram se jhel legi.",
       "durationSec": 3.04,
-      "file": "./assets/voice/hi/HI_U08.mp3"
+      "file": "./assets/voice/hi/HI_U08.mp3",
+      "captionEn": "Armor shield online. It can easily absorb one hit."
     },
     {
       "id": "HI_U09",
@@ -72,7 +80,8 @@
       "tone": "EXCITED",
       "text": "Magnetic field on! Paas ke coin khinch rahe hain.",
       "durationSec": 2.78,
-      "file": "./assets/voice/hi/HI_U09.mp3"
+      "file": "./assets/voice/hi/HI_U09.mp3",
+      "captionEn": "Magnetic field on! Pulling in nearby coins."
     },
     {
       "id": "HI_U10",
@@ -80,7 +89,8 @@
       "tone": "DIRECT",
       "text": "Orange zone speed badhata hai, aur indigo zone sateek control deta hai.",
       "durationSec": 4.7,
-      "file": "./assets/voice/hi/HI_U10.mp3"
+      "file": "./assets/voice/hi/HI_U10.mp3",
+      "captionEn": "Orange zones boost speed, and indigo zones give precise control."
     },
     {
       "id": "HI_U11",
@@ -88,7 +98,8 @@
       "tone": "ANGRY",
       "text": "Savdhaan! Hunter drone ne apna signal pakad liya!",
       "durationSec": 3.39,
-      "file": "./assets/voice/hi/HI_U11.mp3"
+      "file": "./assets/voice/hi/HI_U11.mp3",
+      "captionEn": "Watch out! The Hunter drone locked onto our signal!"
     },
     {
       "id": "HI_U12",
@@ -96,7 +107,8 @@
       "tone": "DIRECT",
       "text": "Chetavni! Paas mein gravity well ka khinchav badh raha hai.",
       "durationSec": 3.62,
-      "file": "./assets/voice/hi/HI_U12.mp3"
+      "file": "./assets/voice/hi/HI_U12.mp3",
+      "captionEn": "Warning! Gravity well pull is rising nearby."
     },
     {
       "id": "HI_U13",
@@ -104,7 +116,8 @@
       "tone": "SURPRISED",
       "text": "Arre do pixel se bache! Meri jaan nikal gayi thi.",
       "durationSec": 2.86,
-      "file": "./assets/voice/hi/HI_U13.mp3"
+      "file": "./assets/voice/hi/HI_U13.mp3",
+      "captionEn": "Whoa, saved by two pixels! My heart nearly stopped."
     },
     {
       "id": "HI_U14",
@@ -112,7 +125,8 @@
       "tone": "EXCITED",
       "text": "Hara wala bot apna dost hai. Paas ja, boost dega!",
       "durationSec": 3.96,
-      "file": "./assets/voice/hi/HI_U14.mp3"
+      "file": "./assets/voice/hi/HI_U14.mp3",
+      "captionEn": "The green bot is our friend. Get close for a boost!"
     },
     {
       "id": "HI_U15",
@@ -120,7 +134,8 @@
       "tone": "SARCASTIC",
       "text": "Laat khai na shield ne! Bach gaya bhai.",
       "durationSec": 2.66,
-      "file": "./assets/voice/hi/HI_U15.mp3"
+      "file": "./assets/voice/hi/HI_U15.mp3",
+      "captionEn": "The shield took the hit! Lucky save, bro."
     },
     {
       "id": "HI_U16",
@@ -128,7 +143,8 @@
       "tone": "SARCASTIC",
       "text": "Wah, gravity toh thi hi, tune neeche ka shortcut bhi le liya.",
       "durationSec": 3.16,
-      "file": "./assets/voice/hi/HI_U16.mp3"
+      "file": "./assets/voice/hi/HI_U16.mp3",
+      "captionEn": "Wow, gravity was already there and you still took the shortcut down."
     },
     {
       "id": "HI_U17",
@@ -136,7 +152,8 @@
       "tone": "SARCASTIC",
       "text": "Haan haan, neeche ka view bada pasand hai. Phir se dikha ek baar.",
       "durationSec": 2.68,
-      "file": "./assets/voice/hi/HI_U17.mp3"
+      "file": "./assets/voice/hi/HI_U17.mp3",
+      "captionEn": "Yeah yeah, I love the view below too. Show me again."
     },
     {
       "id": "HI_U18",
@@ -144,7 +161,8 @@
       "tone": "CONFUSED",
       "text": "Ek second, platform wahin tha. Jaan-bujhkar side maara na?",
       "durationSec": 3.34,
-      "file": "./assets/voice/hi/HI_U18.mp3"
+      "file": "./assets/voice/hi/HI_U18.mp3",
+      "captionEn": "Hold on, the platform was right there. You dodged it on purpose, right?"
     },
     {
       "id": "HI_U19",
@@ -152,7 +170,8 @@
       "tone": "SARCASTIC",
       "text": "Haath chhoot gaya tha, ya dimaag ne logout kar diya?",
       "durationSec": 3.14,
-      "file": "./assets/voice/hi/HI_U19.mp3"
+      "file": "./assets/voice/hi/HI_U19.mp3",
+      "captionEn": "Did your hand slip, or did your brain just log out?"
     },
     {
       "id": "HI_U20",
@@ -160,7 +179,8 @@
       "tone": "SARCASTIC",
       "text": "Phir se wahi jagah? Us edge pe tera kiraya baaki hai kya?",
       "durationSec": 3.9,
-      "file": "./assets/voice/hi/HI_U20.mp3"
+      "file": "./assets/voice/hi/HI_U20.mp3",
+      "captionEn": "Same spot again? Do you still owe rent on that edge?"
     },
     {
       "id": "HI_U21",
@@ -168,7 +188,8 @@
       "tone": "DISAPPOINTED",
       "text": "Ye checkpoint ab mera permanent address ban chuka hai.",
       "durationSec": 3.14,
-      "file": "./assets/voice/hi/HI_U21.mp3"
+      "file": "./assets/voice/hi/HI_U21.mp3",
+      "captionEn": "This checkpoint has officially become my permanent address."
     },
     {
       "id": "HI_U22",
@@ -176,7 +197,8 @@
       "tone": "FRUSTRATED",
       "text": "Respawn animation ab mere sapnon mein aane laga hai, band kar bhai.",
       "durationSec": 3.84,
-      "file": "./assets/voice/hi/HI_U22.mp3"
+      "file": "./assets/voice/hi/HI_U22.mp3",
+      "captionEn": "The respawn animation is showing up in my dreams now — stop it, bro."
     },
     {
       "id": "HI_U23",
@@ -184,7 +206,8 @@
       "tone": "DISAPPOINTED",
       "text": "Itni baar respawn hua hoon ki pixel se bharosa uth gaya.",
       "durationSec": 3.3,
-      "file": "./assets/voice/hi/HI_U23.mp3"
+      "file": "./assets/voice/hi/HI_U23.mp3",
+      "captionEn": "I've respawned so many times I lost faith in pixels."
     },
     {
       "id": "HI_U24",
@@ -192,7 +215,8 @@
       "tone": "SARCASTIC",
       "text": "Arre baba, pichle round ka footage dikhaun? Ditto copy maari tune!",
       "durationSec": 3.4,
-      "file": "./assets/voice/hi/HI_U24.mp3"
+      "file": "./assets/voice/hi/HI_U24.mp3",
+      "captionEn": "Dude, want to see last round's footage? You copied it identically!"
     },
     {
       "id": "HI_U25",
@@ -200,7 +224,8 @@
       "tone": "FRUSTRATED",
       "text": "Galat switch tha bhai! Ye gravity pad hai, DJ deck nahi.",
       "durationSec": 3.54,
-      "file": "./assets/voice/hi/HI_U25.mp3"
+      "file": "./assets/voice/hi/HI_U25.mp3",
+      "captionEn": "Wrong switch, bro! That's a gravity pad, not a DJ deck."
     },
     {
       "id": "HI_U26",
@@ -208,7 +233,8 @@
       "tone": "SARCASTIC",
       "text": "Oye, so gaya kya? Game abhi chalu hai, main khada hoon.",
       "durationSec": 3.26,
-      "file": "./assets/voice/hi/HI_U26.mp3"
+      "file": "./assets/voice/hi/HI_U26.mp3",
+      "captionEn": "Hey, did you fall asleep? The game's running and I'm just standing here."
     },
     {
       "id": "HI_U27",
@@ -216,7 +242,8 @@
       "tone": "EXHAUSTED",
       "text": "Developer ko bol, mujhe ek accha sa break de de.",
       "durationSec": 2.74,
-      "file": "./assets/voice/hi/HI_U27.mp3"
+      "file": "./assets/voice/hi/HI_U27.mp3",
+      "captionEn": "Tell the developer to give me a proper break."
     },
     {
       "id": "HI_U28",
@@ -224,7 +251,8 @@
       "tone": "EXCITED",
       "text": "Saare coin mil gaye! Exit portal khul gaya hai.",
       "durationSec": 2.5,
-      "file": "./assets/voice/hi/HI_U28.mp3"
+      "file": "./assets/voice/hi/HI_U28.mp3",
+      "captionEn": "All coins collected! The exit portal is open."
     },
     {
       "id": "HI_U29",
@@ -232,7 +260,8 @@
       "tone": "EXCITED",
       "text": "Sector clear! Kya zabardast run tha bhai.",
       "durationSec": 3.96,
-      "file": "./assets/voice/hi/HI_U29.mp3"
+      "file": "./assets/voice/hi/HI_U29.mp3",
+      "captionEn": "Sector clear! What an awesome run, bro."
     },
     {
       "id": "HI_U30",
@@ -240,7 +269,8 @@
       "tone": "IMPRESSED",
       "text": "Mission poora! Aaj toh record tod diya tune.",
       "durationSec": 3.36,
-      "file": "./assets/voice/hi/HI_U30.mp3"
+      "file": "./assets/voice/hi/HI_U30.mp3",
+      "captionEn": "Mission complete! You crushed the record today."
     }
   ]
 }

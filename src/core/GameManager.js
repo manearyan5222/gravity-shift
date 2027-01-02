@@ -15,7 +15,6 @@ import { GRAVITY_DIRECTIONS, resolveRelativeGravity } from './GravityController.
 import { getTutorialSteps } from '../levels/TutorialLevel.js';
 import { AccountClient } from '../services/AccountClient.js';
 import { MultiplayerClient } from '../multiplayer/MultiplayerClient.js';
-import { PhoneControllerHost } from '../multiplayer/PhoneControllerHost.js';
 import { RemotePlayerManager } from '../multiplayer/RemotePlayerManager.js';
 import { GamepadReceiver } from '../input/GamepadReceiver.js';
 
@@ -279,32 +278,15 @@ export class GameManager {
                 this.audio.unlock();
                 this.ui.showScreen('quiz');
             },
-            onOpenPhoneController: async (returnTo = 'mainMenu') => {
+            onOpenPhoneController: (returnTo = 'mainMenu') => {
                 this.audio.unlock();
+                if (window.AndroidBtGamepad) {
+                    window.location.href = './bt_controller.html';
+                    return;
+                }
                 this.phonePairReturnTarget = returnTo;
-                this.ui.setPhoneServerUrlInput(this.account.baseUrl || '');
                 this.ui.showScreen('phonePair');
-                if (!this.phoneController.session) {
-                    await this._createPhonePairingSession();
-                } else {
-                    this.ui.renderPhonePairing(this.phoneController.session);
-                    this.ui.setPhonePairStatus(
-                        this.phoneController.phoneConnected,
-                        this.phoneController.phoneConnected
-                            ? `Phone connected (${this.phoneController.session.code})!`
-                            : `Ready! Scan QR or enter code ${this.phoneController.session.code} on your phone.`
-                    );
-                }
             },
-            onRegeneratePhonePair: async () => {
-                const typed = this.ui.getPhoneServerUrlInput();
-                if (typed) {
-                    this.account.setServerUrl(typed);
-                    this.phoneController.setBaseUrl(this.account.baseUrl);
-                }
-                await this._createPhonePairingSession();
-            },
-            onDisconnectPhone: () => this.phoneController.disconnectPhone(),
             onClosePhonePair: () => {
                 if (this.phonePairReturnTarget === 'pause') {
                     this.ui.showHudAndOverlay('pause');
@@ -489,15 +471,30 @@ export class GameManager {
                 this.ui.setPopupMessagesEnabled(enabled);
                 this.audio.playMenuClick();
                 if (enabled) {
-                    const isMr = this.audio.getDialogueLanguage() === 'marathi';
+                    const lang = this.audio.getDialogueLanguage();
+                    const msg = lang === 'marathi'
+                        ? 'Popup msgs ON! Marathi voice ready.'
+                        : (lang === 'hindi'
+                            ? 'Popup msgs ON! Hindi voice ready.'
+                            : 'Popup msgs ON! English voice ready.');
+                    this.ui.showVoiceCaption(msg, 'GENUINELY_IMPRESSED', 2.6);
+                }
+            },
+            onEnglishCaptionsChange: (enabled) => {
+                this.audio.setEnglishCaptions(enabled);
+                this.audio.playMenuClick();
+                if (this.audio.getPopupMessagesEnabled()) {
                     this.ui.showVoiceCaption(
-                        isMr
-                            ? 'Popup msgs ON! Marathi mode ready.'
-                            : 'Popup msgs ON! Hindi mode ready.',
-                        'GENUINELY_IMPRESSED',
-                        2.6
+                        enabled ? 'English captions ON for Hindi/Marathi audio.' : 'Native Hindi/Marathi captions ON.',
+                        'DIRECT',
+                        2.2
                     );
                 }
+            },
+            onSwipeGravityChange: (enabled) => {
+                this.setSwipeGravityEnabled(enabled);
+                this.audio.playMenuClick();
+                this.ui.showBanner(enabled ? 'SWIPE GRAVITY ON' : 'SWIPE GRAVITY OFF', '#38bdf8', 1.4);
             },
             onDialogueLanguageChange: (lang) => {
                 const applied = this.audio.setDialogueLanguage(lang);
@@ -538,7 +535,6 @@ export class GameManager {
             },
             onServerUrlChange: (url) => {
                 this.account.setServerUrl(url);
-                this.phoneController.setBaseUrl(this.account.baseUrl);
                 this.account.restoreSession();
             },
             onResetLocalProgress: () => this.resetLocalTestProgress(),
@@ -591,6 +587,7 @@ export class GameManager {
         const savedTouchMode = this._loadStringSetting('gs_touch_mode', 'AUTO');
         const savedOrientation = this._loadStringSetting('gs_orientation', 'AUTO');
         const savedQuality = this._loadStringSetting('gs_quality', 'AUTO');
+        const savedSwipeGravity = this._loadStringSetting('gs_swipe_gravity', 'OFF') === 'ON';
         const savedCustom = this._loadJsonSetting('gs_player_custom', {
             name: 'Aryan',
             characterId: 'SPRINTER',
@@ -603,6 +600,7 @@ export class GameManager {
         this.setCameraViewMode(savedView, false);
         this.setMouseControlsEnabled(this.mouseControlsEnabled);
         this.setTouchControlsMode(savedTouchMode);
+        this.setSwipeGravityEnabled(savedSwipeGravity);
         this.setOrientationMode(savedOrientation);
         this.setQualityMode(savedQuality);
         this.setPlayerCustomization(savedCustom);
@@ -621,7 +619,9 @@ export class GameManager {
             this.account.getServerUrl(),
             this.audio.getDialogueLanguage(),
             this.audio.voice.volume,
-            this.audio.voice.muted
+            this.audio.voice.muted,
+            this.audio.getEnglishCaptions(),
+            savedSwipeGravity
         );
         this.progress = this._loadProgress();
         this.endlessBestDistance = this._loadSetting('gs_endless_best', 0);
@@ -651,53 +651,6 @@ export class GameManager {
         this.lastMouse = { x: 0, y: 0 };
 
         this._bindInputs();
-        this._phoneWasConnected = false;
-        this.phoneController = new PhoneControllerHost({
-            baseUrl: this.account.baseUrl,
-            onStatusChange: ({ phoneConnected, code }) => {
-                if (phoneConnected) {
-                    this._phoneWasConnected = true;
-                    this.ui.setPhonePairStatus(true, `Phone connected to this PC (${code})!`);
-                } else if (this._phoneWasConnected) {
-                    this._phoneWasConnected = false;
-                    this.ui.setPhonePairStatus(false, `Phone disconnected. Reconnect on phone or scan QR (${code}).`);
-                } else {
-                    this.ui.setPhonePairStatus(false, `Ready! Scan QR or enter code ${code} on your phone.`);
-                }
-            },
-            onLook: (dx, dy) => {
-                if (this.state === 'PLAYING') {
-                    this.cameraController.rotate(dx, dy);
-                    if (this.tutorialActive && (Math.abs(dx) + Math.abs(dy) > 12)) {
-                        this.tutorialLooked = true;
-                        this._advanceTutorialIfAction('CAMERA');
-                    }
-                }
-            },
-            onJumpStart: () => {
-                this.audio.unlock();
-                if (this.state === 'PLAYING') this.player.queueJump();
-            },
-            onJumpEnd: () => {
-                if (this.state === 'PLAYING') this.player.releaseJump();
-            },
-            onShift: () => {
-                this.audio.unlock();
-                if (this.state === 'PLAYING') this._tryActivateSwitch();
-            },
-            onManualGravity: (dirId) => {
-                this.audio.unlock();
-                if (this.state === 'PLAYING') this.triggerManualGravity(dirId);
-            },
-            onView: () => {
-                this.audio.unlock();
-                if (this.state === 'PLAYING') this.toggleCameraViewMode();
-            },
-            onPause: () => {
-                if (this.state === 'PLAYING') this.pauseGame();
-                else if (this.state === 'PAUSED') this.resumeGame();
-            },
-        });
         this.gamepad = new GamepadReceiver({
             onConnect: (id) => {
                 this.ui.showBanner(`GAMEPAD CONNECTED: ${String(id).slice(0, 24)}`, '#4ade80', 2.0);
@@ -736,6 +689,32 @@ export class GameManager {
             onPause: () => {
                 if (this.state === 'PLAYING') this.pauseGame();
                 else if (this.state === 'PAUSED') this.resumeGame();
+            },
+            onRestart: () => {
+                if (this.state === 'PLAYING' || this.state === 'PAUSED' || this.state === 'COMPLETE' || this.state === 'DEAD') {
+                    this.restartLevel();
+                }
+            },
+            onRetry: () => {
+                if (this.levelManager.isEndless) this.startInfinity();
+                else if (this.state === 'PLAYING' || this.state === 'PAUSED' || this.state === 'COMPLETE' || this.state === 'DEAD') {
+                    this.restartLevel();
+                }
+            },
+            onNextLevel: () => {
+                if (this.state === 'COMPLETE') {
+                    if (this.levelManager.isPuzzle) {
+                        const nextP = (this.levelManager.puzzleIndex + 1) % this.levelManager.getPuzzleArenaCount();
+                        this.startPuzzle(nextP);
+                    } else if (!this.levelManager.isEndless) {
+                        const nextIdx = this.levelManager.currentIndex + 1;
+                        if (nextIdx < this.levelManager.getLevelCount()) this.startLevel(nextIdx, true);
+                        else this.returnToMainMenu();
+                    }
+                }
+            },
+            onMenu: () => {
+                this.returnToMainMenu();
             },
         });
         this.quizManager = new QuizManager({
@@ -969,11 +948,6 @@ export class GameManager {
         this.audio.shutdown();
         try {
             this.multiplayer?.disconnect?.(true);
-        } catch {
-            // Ignore
-        }
-        try {
-            this.phoneController?.closeSession?.();
         } catch {
             // Ignore
         }
@@ -1309,17 +1283,6 @@ export class GameManager {
             this.ui.showBanner('ACCOUNT DELETED', '#f87171', 2.0);
         } catch (err) {
             this.ui.showAuthAlert(err.message, 'error');
-        }
-    }
-
-    async _createPhonePairingSession() {
-        try {
-            this.phoneController.setBaseUrl(this.account.baseUrl);
-            this.ui.setPhonePairStatus(false, 'Generating secure QR & pairing session...');
-            const data = await this.phoneController.createPairingSession();
-            this.ui.renderPhonePairing(data);
-        } catch (err) {
-            this.ui.renderPhonePairingError(`Pairing setup failed: ${err.message}`);
         }
     }
 
@@ -1695,6 +1658,12 @@ export class GameManager {
         this.environment.setQuality(clean);
         this.particles.setQuality(clean);
         this.levelManager?.platformController?.setQuality?.(clean);
+    }
+
+    setSwipeGravityEnabled(enabled) {
+        this.touchControls?.setSwipeGravityEnabled?.(enabled);
+        this.ui?.setSwipeGravityEnabled?.(enabled);
+        this._saveSetting('gs_swipe_gravity', enabled ? 'ON' : 'OFF');
     }
 
     setQualityMode(quality) {
@@ -2764,7 +2733,7 @@ export class GameManager {
             return;
         }
 
-        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+        if (this.state === 'PLAYING' || this.state === 'PAUSED' || this.state === 'COMPLETE' || this.state === 'DEAD') {
             this.gamepad?.poll(dt);
         }
 
@@ -2796,16 +2765,15 @@ export class GameManager {
                 const activeZone = this.levelManager.getActiveZone(pCenterPre);
                 const solids = this.levelManager.getCollidableSolids();
                 const touchMove = this.touchControls.getMovementState();
-                const phoneMove = this.phoneController.getMovementState();
                 const gpMove = this.gamepad ? this.gamepad.getMovementState() : { analogX: 0, analogY: 0, sprint: false };
                 const combinedInput = {
                     forward: this.input.forward,
                     backward: this.input.backward,
                     left: this.input.left,
                     right: this.input.right,
-                    sprint: this.input.sprint || touchMove.sprint || phoneMove.sprint || gpMove.sprint,
-                    analogX: Math.max(-1, Math.min(1, (touchMove.analogX || 0) + (phoneMove.analogX || 0) + (gpMove.analogX || 0))),
-                    analogY: Math.max(-1, Math.min(1, (touchMove.analogY || 0) + (phoneMove.analogY || 0) + (gpMove.analogY || 0))),
+                    sprint: this.input.sprint || touchMove.sprint || gpMove.sprint,
+                    analogX: Math.max(-1, Math.min(1, (touchMove.analogX || 0) + (gpMove.analogX || 0))),
+                    analogY: Math.max(-1, Math.min(1, (touchMove.analogY || 0) + (gpMove.analogY || 0))),
                 };
 
                 if (combinedInput.forward || combinedInput.backward || combinedInput.left || combinedInput.right || Math.abs(combinedInput.analogX) > 0.15 || Math.abs(combinedInput.analogY) > 0.15) {

@@ -17,6 +17,7 @@ export class TouchControls {
         this.btnView = document.getElementById('touch-btn-view');
 
         this.mode = 'AUTO'; // 'AUTO' | 'ON' | 'OFF'
+        this.swipeGravityEnabled = false;
         this.isTouchDevice =
             'ontouchstart' in window ||
             (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
@@ -28,6 +29,7 @@ export class TouchControls {
         this._lookTouchId = null;
         this._jumpTouchId = null;
         this._lastLook = { x: 0, y: 0 };
+        this._swipeStart = null;
         this._joyCenter = { x: 0, y: 0 };
         this._joyMaxRadius = 48;
 
@@ -37,6 +39,11 @@ export class TouchControls {
 
     setMode(mode) {
         this.mode = mode === 'ON' || mode === 'OFF' ? mode : 'AUTO';
+    }
+
+    setSwipeGravityEnabled(enabled) {
+        this.swipeGravityEnabled = Boolean(enabled);
+        if (!this.swipeGravityEnabled) this._swipeStart = null;
     }
 
     isActive() {
@@ -134,6 +141,19 @@ export class TouchControls {
                         this.joyKnob.style.transform = 'translate(-50%, -50%)';
                     }
                 } else if (t.identifier === this._lookTouchId) {
+                    if (this.swipeGravityEnabled && this._swipeStart && this._swipeStart.id === t.identifier) {
+                        const dx = t.clientX - this._swipeStart.x;
+                        const dy = t.clientY - this._swipeStart.y;
+                        const elapsed = performance.now() - this._swipeStart.t;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist >= 48 && elapsed <= 360) {
+                            const dir = Math.abs(dx) >= Math.abs(dy)
+                                ? (dx > 0 ? 'RIGHT' : 'LEFT')
+                                : (dy < 0 ? 'UP' : 'DOWN');
+                            this.handlers.onManualGravity?.(dir);
+                        }
+                        this._swipeStart = null;
+                    }
                     this._lookTouchId = null;
                 } else if (t.identifier === this._jumpTouchId) {
                     this._jumpTouchId = null;
@@ -157,6 +177,9 @@ export class TouchControls {
                     this._lookTouchId = t.identifier;
                     this._lastLook.x = t.clientX;
                     this._lastLook.y = t.clientY;
+                    if (this.swipeGravityEnabled) {
+                        this._swipeStart = { id: t.identifier, x: t.clientX, y: t.clientY, t: performance.now() };
+                    }
                 },
                 { passive: true }
             );

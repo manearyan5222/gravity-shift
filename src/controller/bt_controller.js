@@ -5,7 +5,7 @@
  *
  * Button bitmask matches BtGamepadBridge.java & GamepadReceiver.js:
  *   0: Jump | 1: DOWN | 2: View | 3: UP | 4: LEFT | 5: RIGHT | 6: FWD | 7: BACK
- *   8: Sprint | 9: Pause
+ *   8: Sprint | 9: Pause/Resume | 10: Restart | 11: Next Level | 12: Try Again | 13: Main Menu
  */
 const bridge = window.AndroidBtGamepad || null;
 
@@ -30,7 +30,16 @@ const el = {
     lookRipple: document.getElementById('look-ripple'),
     btnJump: document.getElementById('bt-btn-jump'),
     btnView: document.getElementById('bt-btn-view'),
+    btnScreen: document.getElementById('bt-btn-screen'),
     btnPause: document.getElementById('bt-btn-pause'),
+    screenPanel: document.getElementById('bt-screen-panel'),
+    screenState: document.getElementById('bt-screen-state'),
+    actPause: document.getElementById('bt-act-pause'),
+    actResume: document.getElementById('bt-act-resume'),
+    actRestart: document.getElementById('bt-act-restart'),
+    actTryAgain: document.getElementById('bt-act-tryagain'),
+    actNext: document.getElementById('bt-act-next'),
+    actMenu: document.getElementById('bt-act-menu'),
     optInputMode: document.getElementById('opt-input-mode'),
     optLeftHanded: document.getElementById('opt-left-handed'),
     optLookPad: document.getElementById('opt-look-pad'),
@@ -361,13 +370,34 @@ gravBtns.forEach((btn) => {
 // Highlight default DOWN on start
 document.querySelector('.touch-gbtn[data-bit="1"]')?.classList.add('active');
 
-// Corner VIEW & PAUSE pills
+// Corner VIEW, MENU (screen controls), & PAUSE pills
 el.btnView.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation(); buzz(10); pulseBit(2, 120);
 });
+el.btnScreen?.addEventListener('click', (e) => {
+    e.stopPropagation(); buzz(10); el.screenPanel?.classList.toggle('hidden');
+});
 el.btnPause.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation(); buzz(10); pulseBit(9, 120);
+    if (el.screenState) el.screenState.textContent = el.screenState.textContent === 'PAUSED' ? 'PLAYING' : 'PAUSED';
 });
+
+const bindScreenAction = (node, bit, label, closePanel = true) => {
+    if (!node) return;
+    node.addEventListener('click', (e) => {
+        e.stopPropagation();
+        buzz(14);
+        pulseBit(bit, 140);
+        if (el.screenState) el.screenState.textContent = label;
+        if (closePanel) el.screenPanel?.classList.add('hidden');
+    });
+};
+bindScreenAction(el.actPause, 9, 'PAUSED', false);
+bindScreenAction(el.actResume, 9, 'PLAYING', true);
+bindScreenAction(el.actRestart, 10, 'PLAYING', true);
+bindScreenAction(el.actNext, 11, 'PLAYING', true);
+bindScreenAction(el.actTryAgain, 12, 'PLAYING', true);
+bindScreenAction(el.actMenu, 13, 'MENU', true);
 
 // Options drawer
 el.btnSettings.addEventListener('click', (e) => { e.stopPropagation(); el.drawer.classList.toggle('hidden'); });

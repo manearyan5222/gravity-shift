@@ -22,9 +22,6 @@ Copy-Item (Join-Path $ProjRoot "index.html") (Join-Path $WwwDir "index.html")
 if (Test-Path (Join-Path $ProjRoot "bt_controller.html")) {
     Copy-Item (Join-Path $ProjRoot "bt_controller.html") (Join-Path $WwwDir "bt_controller.html")
 }
-if (Test-Path (Join-Path $ProjRoot "controller.html")) {
-    Copy-Item (Join-Path $ProjRoot "controller.html") (Join-Path $WwwDir "controller.html")
-}
 foreach ($folder in @("assets", "styles", "src", "vendor")) {
     $srcFolder = Join-Path $ProjRoot $folder
     if (Test-Path $srcFolder) {

@@ -25,7 +25,10 @@ export class AudioManager {
 
         this.voice = new VoiceManager(this);
         this.dialogue = new DialogueManager(this);
-        this.voice.setLanguage(this.dialogue.getLanguage());
+        // VoiceManager owns the canonical saved language ('english' default for new players)
+        if (this.voice.language !== 'english') {
+            this.dialogue.setLanguage(this.voice.language);
+        }
 
         this.musicStarted = false;
         this.musicTimer = null;
@@ -216,17 +219,27 @@ export class AudioManager {
         this.voice.setMuted(muted);
     }
 
+    setEnglishCaptions(enabled) {
+        this.voice.setEnglishCaptions(enabled);
+    }
+
+    getEnglishCaptions() {
+        return Boolean(this.voice.englishCaptions);
+    }
+
     setDialogueLanguage(lang) {
-        const clean = String(lang || '').toLowerCase();
-        const resolved = (clean === 'english' || clean === 'en' || clean === 'pilot')
-            ? 'english'
-            : this.dialogue.setLanguage(clean);
+        const clean = String(lang || '').trim().toLowerCase();
+        const resolved = (clean === 'marathi' || clean === 'marnglish' || clean === 'mr')
+            ? this.dialogue.setLanguage('marathi')
+            : ((clean === 'hindi' || clean === 'hinglish' || clean === 'hi')
+                ? this.dialogue.setLanguage('hindi')
+                : 'english');
         this.voice.setLanguage(resolved);
         return resolved;
     }
 
     getDialogueLanguage() {
-        return this.voice.language || this.dialogue.getLanguage();
+        return this.voice.language || 'english';
     }
 
     setIntensity(level) {

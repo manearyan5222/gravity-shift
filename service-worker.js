@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gravity-shift-shell-v14';
+const CACHE_NAME = 'gravity-shift-shell-v15';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -38,7 +38,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Never cache live API / WebSocket / auth requests
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/') || url.pathname === '/controller') {
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/')) {
     return;
   }
   event.respondWith(

@@ -34,8 +34,8 @@ const CATEGORY_FALLBACK = {
 function normalizeVoiceLang(raw) {
     const val = String(raw || '').trim().toLowerCase();
     if (val === 'marathi' || val === 'marnglish' || val === 'mr') return 'marathi';
-    if (val === 'english' || val === 'en' || val === 'pilot') return 'english';
-    return 'hindi';
+    if (val === 'hindi' || val === 'hinglish' || val === 'hi') return 'hindi';
+    return 'english';
 }
 
 const LINE_BY_ID = new Map([
@@ -100,7 +100,8 @@ export class VoiceManager {
         this.volume = this._loadNumber('gs_voice_vol', 0.85);
         this.muted = this._loadBool('gs_voice_mute', false);
         this.popupEnabled = this._loadBool('gs_popup_msgs', true);
-        this.language = normalizeVoiceLang(this._loadString('gs_dialogue_lang', 'hindi'));
+        this.englishCaptions = this._loadBool('gs_english_captions', true);
+        this.language = normalizeVoiceLang(this._loadString('gs_dialogue_lang', 'english'));
 
         this.isSpeaking = false;
         this.currentPriority = 0;
@@ -295,6 +296,11 @@ export class VoiceManager {
 
     _effectiveGain() {
         return this._isVoiceAudible() ? this.volume * 0.96 : 0;
+    }
+
+    setEnglishCaptions(enabled) {
+        this.englishCaptions = Boolean(enabled);
+        this._save('gs_english_captions', this.englishCaptions ? '1' : '0');
     }
 
     setPopupEnabled(enabled) {
@@ -554,9 +560,12 @@ export class VoiceManager {
         this.playCount += 1;
         this._markClipUsed(lineObj.id, this.language);
 
+        const captionText = (this.language !== 'english' && this.englishCaptions && lineObj.captionEn)
+            ? lineObj.captionEn
+            : lineObj.text;
         const captionDur = Math.max(2.6, (lineObj.durationSec || 2.5) + 1.2);
         if (this.popupEnabled && opts.caption !== false && this.onCaption) {
-            this.onCaption(lineObj.text, lineObj.tone, captionDur);
+            this.onCaption(captionText, lineObj.tone, captionDur);
         }
 
         this.audio?.setDucking?.(true);
@@ -633,6 +642,10 @@ export class VoiceManager {
         if (!lineObj || !this.popupEnabled) return false;
         const now = performance.now();
         // Never overwrite an active or just-started VoiceStudio spoken line's subtitle
+        // Skip Hindi/Marathi text-only popups while English voice mode is active
+        if (this.language === 'english') {
+            return false;
+        }
         if (this._activeSource || this._activeHtmlAudio) {
             return false;
         }

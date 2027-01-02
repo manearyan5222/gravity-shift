@@ -88,12 +88,6 @@ export class UIManager {
             authAlert: document.getElementById('auth-alert'),
             authVerifyBox: document.getElementById('auth-verify-box'),
             btnAuthContinue: document.getElementById('btn-auth-continue'),
-            phoneQrBox: document.getElementById('phone-qr-box'),
-            phoneServerUrlInput: document.getElementById('phone-server-url'),
-            phonePairCode: document.getElementById('phone-pair-code'),
-            phonePairUrl: document.getElementById('phone-pair-url'),
-            phonePairStatus: document.getElementById('phone-pair-status'),
-            btnPhoneDisconnect: document.getElementById('btn-phone-disconnect'),
             verifyCodeInput: document.getElementById('verify-code-input'),
             formLogin: document.getElementById('form-login'),
             formRegister: document.getElementById('form-register'),
@@ -140,6 +134,8 @@ export class UIManager {
             btnMuteVoice: document.getElementById('btn-mute-voice'),
             popupMsgsSelect: document.getElementById('setting-popup-msgs'),
             dialogueLangSelect: document.getElementById('setting-dialogue-lang'),
+            enCaptionsSelect: document.getElementById('setting-en-captions'),
+            swipeGravitySelect: document.getElementById('setting-swipe-gravity'),
             serverUrlInput: document.getElementById('setting-server-url'),
             sensSlider: document.getElementById('setting-sens'),
             sensVal: document.getElementById('setting-sens-val'),
@@ -184,8 +180,6 @@ export class UIManager {
         document.getElementById('btn-quiz-back')?.addEventListener('click', () => this.showScreen('mainMenu'));
         document.getElementById('btn-phone-controller')?.addEventListener('click', () => this.handlers.onOpenPhoneController('mainMenu'));
         document.getElementById('btn-pause-phone')?.addEventListener('click', () => this.handlers.onOpenPhoneController('pause'));
-        document.getElementById('btn-phone-regenerate')?.addEventListener('click', () => this.handlers.onRegeneratePhonePair());
-        document.getElementById('btn-phone-disconnect')?.addEventListener('click', () => this.handlers.onDisconnectPhone());
         document.getElementById('btn-phone-back')?.addEventListener('click', () => this.handlers.onClosePhonePair());
         const btBanner = document.getElementById('phone-bt-banner');
         const btBtn = document.getElementById('btn-open-bt-gamepad');
@@ -364,6 +358,12 @@ export class UIManager {
         this.el.dialogueLangSelect?.addEventListener('change', (e) => {
             this.handlers.onDialogueLanguageChange?.(e.target.value);
         });
+        this.el.enCaptionsSelect?.addEventListener('change', (e) => {
+            this.handlers.onEnglishCaptionsChange?.(e.target.value === 'ON');
+        });
+        this.el.swipeGravitySelect?.addEventListener('change', (e) => {
+            this.handlers.onSwipeGravityChange?.(e.target.value === 'ON');
+        });
         this.el.serverUrlInput?.addEventListener('change', (e) => {
             this.handlers.onServerUrlChange(e.target.value);
         });
@@ -474,9 +474,11 @@ export class UIManager {
         musicMuted = false,
         sfxMuted = false,
         serverUrl = '',
-        dialogueLang = 'hindi',
+        dialogueLang = 'english',
         voiceVol = 0.85,
-        voiceMuted = false
+        voiceMuted = false,
+        englishCaptions = true,
+        swipeGravity = false
     ) {
         this.el.musicSlider.value = String(musicVol);
         this.el.musicVal.textContent = `${Math.round(musicVol * 100)}%`;
@@ -485,6 +487,8 @@ export class UIManager {
         if (this.el.voiceSlider) this.el.voiceSlider.value = String(voiceVol);
         if (this.el.voiceVal) this.el.voiceVal.textContent = `${Math.round(voiceVol * 100)}%`;
         this.setPopupMessagesEnabled(popupMsgsEnabled);
+        this.setEnglishCaptionsEnabled(englishCaptions);
+        this.setSwipeGravityEnabled(swipeGravity);
         this.updateMuteButtons({ musicMuted, sfxMuted, voiceMuted });
         if (this.el.serverUrlInput && serverUrl) {
             this.el.serverUrlInput.value = serverUrl;
@@ -521,15 +525,27 @@ export class UIManager {
         }
     }
 
+    setEnglishCaptionsEnabled(enabled) {
+        if (this.el.enCaptionsSelect) {
+            this.el.enCaptionsSelect.value = enabled ? 'ON' : 'OFF';
+        }
+    }
+
+    setSwipeGravityEnabled(enabled) {
+        if (this.el.swipeGravitySelect) {
+            this.el.swipeGravitySelect.value = enabled ? 'ON' : 'OFF';
+        }
+    }
+
     setDialogueLanguage(lang) {
         if (this.el.dialogueLangSelect) {
             const val = String(lang || '').toLowerCase();
             if (val === 'marathi' || val === 'marnglish' || val === 'mr') {
                 this.el.dialogueLangSelect.value = 'marathi';
-            } else if (val === 'english' || val === 'en' || val === 'pilot') {
-                this.el.dialogueLangSelect.value = 'english';
-            } else {
+            } else if (val === 'hindi' || val === 'hinglish' || val === 'hi') {
                 this.el.dialogueLangSelect.value = 'hindi';
+            } else {
+                this.el.dialogueLangSelect.value = 'english';
             }
         }
     }
@@ -1186,68 +1202,6 @@ export class UIManager {
         this.el.endlessBest.textContent = `${bestDistance} m`;
         this.el.endlessCoins.textContent = String(coins);
         this.showHudAndOverlay('endlessOver');
-    }
-
-    renderPhonePairing(data) {
-        if (this.el.phoneQrBox && data?.qrSvg) {
-            this.el.phoneQrBox.innerHTML = data.qrSvg;
-        }
-        if (this.el.phonePairCode) {
-            this.el.phonePairCode.textContent = data?.code || '------';
-        }
-        if (this.el.phonePairUrl) {
-            this.el.phonePairUrl.textContent = data?.controllerUrl || '';
-        }
-        this.setPhonePairStatus(
-            false,
-            data?.isLoopbackOnly
-                ? 'Loopback host detected — connect on same Wi-Fi using your PC LAN IP.'
-                : `Ready! Scan QR or enter code ${data?.code || ''} on your phone.`
-        );
-    }
-
-    renderPhonePairingError(message) {
-        if (this.el.phoneQrBox) {
-            this.el.phoneQrBox.textContent = '';
-            const box = document.createElement('div');
-            box.style.cssText = 'color:#0f172a;font-size:11.5px;line-height:1.48;padding:12px;text-align:center;font-weight:600';
-            const title = document.createElement('div');
-            title.style.cssText = 'font-weight:800;color:#0369a1;margin-bottom:6px;letter-spacing:0.04em';
-            title.textContent = 'STATIC HOST • NO WI-FI RELAY';
-            const body = document.createElement('div');
-            body.textContent = 'Vercel & GitHub Pages have no backend for Wi-Fi QR. Use your Android APK in Bluetooth Mode directly with this site, or open http://127.0.0.1:8080 for Wi-Fi QR.';
-            box.appendChild(title);
-            box.appendChild(body);
-            this.el.phoneQrBox.appendChild(box);
-        }
-        if (this.el.phonePairCode) {
-            this.el.phonePairCode.textContent = '------';
-        }
-        if (this.el.phonePairUrl) {
-            this.el.phonePairUrl.textContent = 'Run start_phone_controller.bat (or python serve.py) on PC';
-        }
-        this.setPhonePairStatus(false, message);
-    }
-
-    setPhoneServerUrlInput(url) {
-        if (this.el.phoneServerUrlInput) {
-            this.el.phoneServerUrlInput.value = String(url || '');
-        }
-    }
-
-    getPhoneServerUrlInput() {
-        return String(this.el.phoneServerUrlInput?.value || '').trim();
-    }
-
-    setPhonePairStatus(phoneConnected, message) {
-        if (this.el.phonePairStatus) {
-            this.el.phonePairStatus.textContent = message;
-            this.el.phonePairStatus.className = `auth-alert ${phoneConnected ? 'success' : ''}`;
-        }
-        this.el.btnPhoneDisconnect?.classList.toggle('hidden', !phoneConnected);
-        if (this.el.hudPhoneBadge) {
-            this.el.hudPhoneBadge.classList.toggle('hidden', !phoneConnected);
-        }
     }
 
     getVisibleScreen() {

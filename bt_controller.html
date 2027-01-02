@@ -133,7 +133,7 @@
         }
         .look-ripple.active { opacity: 1; }
 
-        /* Corner utility buttons (VIEW + PAUSE, matches real mobile interface) */
+        /* Corner utility buttons (VIEW + SCREEN + PAUSE) */
         .bt-corner-utils {
             position: fixed;
             top: max(50px, calc(env(safe-area-inset-top) + 46px));
@@ -297,6 +297,25 @@
             }
         }
 
+        /* Interactive Game Screen Actions Drawer (mirrors Pause / Resume / Restart / Try Again / Next Level / Menu) */
+        .screen-mirror-panel {
+            position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+            z-index: 45; width: min(320px, 90vw); padding: 14px; border-radius: 16px;
+            background: rgba(7, 13, 28, 0.96); border: 1px solid rgba(56, 189, 248, 0.45);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+            display: flex; flex-direction: column; gap: 8px; text-align: center;
+        }
+        .screen-mirror-title { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #7dd3fc; }
+        .screen-mirror-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .screen-mirror-btn {
+            padding: 11px 10px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(15, 23, 42, 0.92); color: #f8fafc; font-size: 12px; font-weight: 800; cursor: pointer;
+        }
+        .screen-mirror-btn.primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #030712; border-color: #7dd3fc; }
+        .screen-mirror-btn.warn { border-color: rgba(251, 191, 36, 0.6); color: #fde68a; }
+        .screen-mirror-btn.danger { border-color: rgba(248, 113, 113, 0.6); color: #fecaca; }
+        .screen-mirror-note { font-size: 10px; color: var(--muted); line-height: 1.35; }
+
         /* Settings drawer */
         .settings-drawer {
             position: fixed; right: 12px; top: 44px; z-index: 50;
@@ -348,11 +367,26 @@
         </div>
         <div id="look-ripple" class="look-ripple" aria-hidden="true"></div>
 
-        <!-- Corner utility pills (matches mobile VIEW button) -->
+        <!-- Corner utility pills (matches mobile VIEW button + Screen Actions + PAUSE) -->
         <div class="bt-corner-utils">
             <button id="bt-btn-view" class="bt-view-btn" type="button">VIEW</button>
+            <button id="bt-btn-screen" class="bt-view-btn" type="button">MENU</button>
             <button id="bt-btn-pause" class="bt-view-btn" type="button">PAUSE</button>
         </div>
+
+        <!-- Interactive Game Screen Controls Mirror (maps directly to HID buttons 9..13) -->
+        <section id="bt-screen-panel" class="screen-mirror-panel hidden" aria-label="Game Screen Controls">
+            <div class="screen-mirror-title">GAME SCREEN CONTROLS • <span id="bt-screen-state">PLAYING</span></div>
+            <div class="screen-mirror-grid">
+                <button id="bt-act-pause" class="screen-mirror-btn" type="button">Pause</button>
+                <button id="bt-act-resume" class="screen-mirror-btn primary" type="button">Resume</button>
+                <button id="bt-act-restart" class="screen-mirror-btn warn" type="button">Restart</button>
+                <button id="bt-act-tryagain" class="screen-mirror-btn warn" type="button">Try Again</button>
+                <button id="bt-act-next" class="screen-mirror-btn primary" type="button">Next Level</button>
+                <button id="bt-act-menu" class="screen-mirror-btn danger" type="button">Main Menu</button>
+            </div>
+            <div class="screen-mirror-note">One-way Bluetooth HID sends button commands to your PC. Automatic live PC→phone state sync is not supported by standard browser Gamepad API.</div>
+        </section>
 
         <!-- Bottom-left Move Joystick (or D-Pad) -->
         <div id="stick-wrap" class="touch-joystick" aria-label="Move Joystick">
