@@ -4670,7 +4670,7 @@ kbd {
 
 @media (orientation: portrait), (max-width: 600px) {
     .voice-caption.mini-char-bubble {
-        top: max(168px, calc(env(safe-area-inset-top) + 160px));
+        top: max(188px, calc(env(safe-area-inset-top) + 180px));
         bottom: auto;
         left: 10px;
         right: 10px;

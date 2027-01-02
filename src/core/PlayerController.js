@@ -475,9 +475,10 @@ export function buildExplorerRig(customization = {}, opts = {}) {
     });
 
     const castShadow = !isGhost;
-    const addMesh = (mesh, parent, shadow = castShadow) => {
-        mesh.castShadow = shadow;
-        mesh.receiveShadow = shadow;
+    // Only major silhouette meshes cast shadows (~20 instead of 122) to slash shadow-pass cost
+    const addMesh = (mesh, parent, shadow = false, receive = castShadow) => {
+        mesh.castShadow = castShadow && shadow;
+        mesh.receiveShadow = receive;
         parent.add(mesh);
         return mesh;
     };
@@ -491,7 +492,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
     const pelvisCore = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.165, 0.16, 12), fabricMat);
     pelvisCore.scale.set(1.18, 1.0, 0.88);
     pelvisCore.position.set(0, 0.0, 0);
-    addMesh(pelvisCore, pelvisGroup);
+    addMesh(pelvisCore, pelvisGroup, true);
 
     const codPlate = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.28), suitMat);
     codPlate.position.set(0, -0.02, -0.03);
@@ -548,12 +549,12 @@ export function buildExplorerRig(customization = {}, opts = {}) {
     // Sculpted layered chest cuirass (beveled V-taper)
     const cuirass = new THREE.Mesh(createCuirassGeometry(), suitMat);
     cuirass.position.set(0, 0.11, 0);
-    addMesh(cuirass, upperBodyPivot);
+    addMesh(cuirass, upperBodyPivot, true);
 
     // Upper pectoral armor yoke & trim harness straps
     const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.20, 0.34), darkMat);
     yoke.position.set(0, 0.42, 0.0);
-    addMesh(yoke, upperBodyPivot);
+    addMesh(yoke, upperBodyPivot, true);
 
     [-0.14, 0.14].forEach((sx) => {
         const strap = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.365), trimMat);
@@ -614,7 +615,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
     const helmetShell = new THREE.Mesh(new THREE.SphereGeometry(0.248, 20, 16), suitMat);
     helmetShell.scale.set(1.0, 0.99, 1.07);
     helmetShell.position.set(0, helmCenterY, 0.01);
-    addMesh(helmetShell, headPivot);
+    addMesh(helmetShell, headPivot, true);
 
     // Raised crown helmet spine ridge
     const crownRidge = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.06, 0.36), darkMat);
@@ -720,7 +721,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
         );
         pauldron.position.set(side * 0.032, 0.01, 0);
         pauldron.rotation.z = -side * 0.52;
-        addMesh(pauldron, armPivot);
+        addMesh(pauldron, armPivot, true);
 
         const pauldronTrim = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.036, 0.20), trimMat);
         pauldronTrim.position.set(side * 0.068, 0.045, 0);
@@ -734,7 +735,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
 
         const bicepArmor = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.078, 0.12, 10), suitMat);
         bicepArmor.position.set(side * 0.012, -0.11, 0);
-        addMesh(bicepArmor, armPivot);
+        addMesh(bicepArmor, armPivot, true);
 
         // Articulated Elbow Pivot
         const elbowPivot = new THREE.Group();
@@ -751,7 +752,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
         // Forearm gauntlet + outer vambrace
         const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.060, 0.23, 10), suitMat);
         forearm.position.set(0, -0.12, 0);
-        addMesh(forearm, elbowPivot);
+        addMesh(forearm, elbowPivot, true);
 
         const vambrace = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.19, 0.11), darkMat);
         vambrace.position.set(side * 0.058, -0.12, 0);
@@ -775,7 +776,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
         // Armored Glove / Hand
         const hand = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.11, 0.11), darkMat);
         hand.position.set(0, -0.295, -0.008);
-        addMesh(hand, elbowPivot);
+        addMesh(hand, elbowPivot, true);
 
         const knuckle = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.045, 0.042), trimMat);
         knuckle.position.set(0, -0.29, -0.056);
@@ -810,7 +811,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
 
         const thighPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.090, 0.24, 10), suitMat);
         thighPlate.position.set(0, -0.16, -0.008);
-        addMesh(thighPlate, legPivot);
+        addMesh(thighPlate, legPivot, true);
 
         const thighStripe = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.19, 0.08), trimMat);
         thighStripe.position.set(side * 0.096, -0.17, 0);
@@ -837,7 +838,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
         // Sculpted Shin Greave & Calf Actuator
         const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.074, 0.26, 10), suitMat);
         shin.position.set(0, -0.145, 0);
-        addMesh(shin, kneePivot);
+        addMesh(shin, kneePivot, true);
 
         const frontGreave = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.22, 0.07), darkMat);
         frontGreave.position.set(0, -0.145, -0.062);
@@ -854,7 +855,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
 
         const bootUpper = new THREE.Mesh(new THREE.BoxGeometry(0.185, 0.105, 0.28), suitMat);
         bootUpper.position.set(0, -0.335, -0.045);
-        addMesh(bootUpper, kneePivot);
+        addMesh(bootUpper, kneePivot, true);
 
         const toeCap = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.082, 0.11), darkMat);
         toeCap.position.set(0, -0.348, -0.17);
@@ -881,11 +882,11 @@ export function buildExplorerRig(customization = {}, opts = {}) {
     upperBodyPivot.add(backpackGroup);
 
     const packChassis = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.20), darkMat);
-    addMesh(packChassis, backpackGroup);
+    addMesh(packChassis, backpackGroup, true);
 
     const packClamshell = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.08), suitMat);
     packClamshell.position.set(0, 0.03, 0.09);
-    addMesh(packClamshell, backpackGroup);
+    addMesh(packClamshell, backpackGroup, true);
 
     // Core pressurized canister + retaining rings
     const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.34, 12), trimMat);
@@ -1014,7 +1015,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
         finPivot.position.set(s * 0.19, 0.14, 0.11);
         finPivot.rotation.set(0.24, s * 0.35, -s * 0.28);
         const finMesh = new THREE.Mesh(s < 0 ? sprinterFinGeoL : sprinterFinGeoR, darkMat);
-        addMesh(finMesh, finPivot);
+        addMesh(finMesh, finPivot, true);
 
         const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.42, 0.042), classGlowMat);
         edgeStrip.position.set(s * 0.125, 0.28, 0.0);
@@ -1055,7 +1056,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
         const uPivot = new THREE.Group();
         uPivot.position.set(s * 0.20, 0.14, 0.08);
         const uFrame = new THREE.Mesh(s < 0 ? upperWingGeoL : upperWingGeoR, darkMat);
-        addMesh(uFrame, uPivot);
+        addMesh(uFrame, uPivot, true);
         const uEdge = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.028, 0.034), classGlowMat);
         uEdge.position.set(s * 0.24, 0.08, 0);
         uEdge.rotation.z = s * 0.36;
@@ -1110,7 +1111,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
         heavyGrp.position.set(s * 0.085, 0.065, 0);
         const cap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.30), darkMat);
         cap.rotation.z = -s * 0.22;
-        addMesh(cap, heavyGrp);
+        addMesh(cap, heavyGrp, true);
         const shieldRim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.048, 0.32), classAccentMat);
         shieldRim.position.set(s * 0.02, 0.082, 0);
         shieldRim.rotation.z = -s * 0.22;
@@ -1125,7 +1126,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
     // Heavy reinforced chest shield plate
     const titanChest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.07), darkMat);
     titanChest.position.set(0, 0.45, -0.168);
-    addMesh(titanChest, upperBodyPivot);
+    addMesh(titanChest, upperBodyPivot, true);
     const titanChestTrim = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.036, 0.082), classAccentMat);
     titanChestTrim.position.set(0, 0.465, -0.17);
     addMesh(titanChestTrim, upperBodyPivot, false);
@@ -1138,7 +1139,7 @@ export function buildExplorerRig(customization = {}, opts = {}) {
     );
     mohawk.rotation.y = Math.PI * 0.5;
     mohawk.position.set(0, helmCenterY + 0.19, 0.01);
-    addMesh(mohawk, titanCrestGrp);
+    addMesh(mohawk, titanCrestGrp, true);
     const mohawkStrip = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.04, 0.32), classAccentMat);
     mohawkStrip.position.set(0, helmCenterY + 0.31, 0.01);
     addMesh(mohawkStrip, titanCrestGrp, false);

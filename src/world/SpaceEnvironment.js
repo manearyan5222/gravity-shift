@@ -866,22 +866,27 @@ export class SpaceEnvironment {
         haloGroup.add(new THREE.Mesh(new THREE.TorusGeometry(64.2, 0.72, 8, 72), darkMat));
         haloGroup.add(new THREE.Mesh(new THREE.TorusGeometry(65.8, 0.24, 6, 72), gateGlowMat));
 
-        // Segmented radial armor fins, cross-truss ribs & blinking navigation beacons
+        // Segmented radial armor fins, cross-truss ribs (InstancedMesh) & blinking navigation beacons
         const finGeo = new THREE.BoxGeometry(1.8, 6.2, 2.4);
         const segArcGeo = new THREE.BoxGeometry(9.5, 2.6, 3.2);
         const beaconGeo = new THREE.SphereGeometry(0.62, 8, 8);
+        const finInst = new THREE.InstancedMesh(finGeo, darkMat, 16);
+        const segInst = new THREE.InstancedMesh(segArcGeo, hullMat, 8);
+        const instDummy = new THREE.Object3D();
+        let segIdx = 0;
         for (let i = 0; i < 16; i++) {
             const ang = (i / 16) * Math.PI * 2;
-            const fin = new THREE.Mesh(finGeo, darkMat);
-            fin.position.set(Math.cos(ang) * 66.2, Math.sin(ang) * 66.2, 0);
-            fin.rotation.z = ang + Math.PI * 0.5;
-            haloGroup.add(fin);
+            instDummy.position.set(Math.cos(ang) * 66.2, Math.sin(ang) * 66.2, 0);
+            instDummy.rotation.set(0, 0, ang + Math.PI * 0.5);
+            instDummy.scale.set(1, 1, 1);
+            instDummy.updateMatrix();
+            finInst.setMatrixAt(i, instDummy.matrix);
 
             if (i % 2 === 0) {
-                const seg = new THREE.Mesh(segArcGeo, hullMat);
-                seg.position.set(Math.cos(ang + Math.PI / 16) * 68.4, Math.sin(ang + Math.PI / 16) * 68.4, 0);
-                seg.rotation.z = ang + Math.PI / 16 + Math.PI * 0.5;
-                haloGroup.add(seg);
+                instDummy.position.set(Math.cos(ang + Math.PI / 16) * 68.4, Math.sin(ang + Math.PI / 16) * 68.4, 0);
+                instDummy.rotation.set(0, 0, ang + Math.PI / 16 + Math.PI * 0.5);
+                instDummy.updateMatrix();
+                segInst.setMatrixAt(segIdx++, instDummy.matrix);
 
                 const bMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9, fog: false });
                 const beacon = new THREE.Mesh(beaconGeo, bMat);
@@ -890,6 +895,9 @@ export class SpaceEnvironment {
                 this.beacons.push({ mat: bMat, phase: i * 0.85, speed: 2.2 + (i % 3) * 0.45 });
             }
         }
+        finInst.instanceMatrix.needsUpdate = true;
+        segInst.instanceMatrix.needsUpdate = true;
+        haloGroup.add(finInst, segInst);
         this.group.add(haloGroup);
         this.haloGroup = haloGroup;
 
@@ -1144,16 +1152,18 @@ export class SpaceEnvironment {
     setQuality(quality) {
         this.quality = quality;
         const isLow = quality === 'LOW';
-        const isHigh = quality === 'HIGH';
+        const isUltra = quality === 'ULTRA';
+        const isHigh = quality === 'HIGH' || isUltra;
 
         if (this.keyLight) {
             this.keyLight.castShadow = !isLow;
-            const targetSize = isHigh ? 1024 : 512;
+            const targetSize = isUltra ? 2048 : (isHigh ? 1024 : 512);
             if (!isLow && this.keyLight.shadow.mapSize.x !== targetSize) {
                 this.keyLight.shadow.mapSize.set(targetSize, targetSize);
                 this.keyLight.shadow.map?.dispose();
                 this.keyLight.shadow.map = null;
             }
+            this.keyLight.shadow.radius = isUltra ? 3.2 : 2.5;
         }
         if (this.cloudMesh) {
             this.cloudMesh.visible = !isLow;
@@ -1169,7 +1179,10 @@ export class SpaceEnvironment {
         }
         if (this.dustPoints && this.dustMat) {
             this.dustPoints.visible = !isLow;
-            this.dustMat.uniforms.uOpacity.value = isHigh ? 0.44 : 0.24;
+            this.dustMat.uniforms.uOpacity.value = isUltra ? 0.58 : (isHigh ? 0.44 : 0.24);
+            const rawDpr = window.devicePixelRatio || 1;
+            const dpr = isLow ? 1.0 : (isUltra ? Math.min(rawDpr, 2.0) : (isHigh ? Math.min(rawDpr, 1.5) : Math.min(rawDpr, 1.25)));
+            this.dustMat.uniforms.uPixelRatio.value = dpr;
         }
         if (this.sunFlare) {
             this.sunFlare.visible = !isLow;

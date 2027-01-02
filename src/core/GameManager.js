@@ -1072,7 +1072,7 @@ export class GameManager {
             trimColor: this.player.customization.trimColor,
             settings: {
                 characterId: this.player.customization.characterId || 'SPRINTER',
-                quality: this._loadStringSetting('gs_quality', 'HIGH'),
+                quality: this._loadStringSetting('gs_quality', 'AUTO'),
                 musicVol: this.audio.musicVolume,
                 sfxVol: this.audio.sfxVolume,
                 voiceVol: this.audio.voice.volume,
@@ -1676,28 +1676,33 @@ export class GameManager {
     }
 
     _applyEffectiveQuality(q) {
-        const clean = q === 'LOW' || q === 'MEDIUM' ? q : 'HIGH';
+        const clean = q === 'LOW' || q === 'MEDIUM' || q === 'ULTRA' ? q : 'HIGH';
         this.effectiveQuality = clean;
+        this._adaptiveDprScale = 1.0;
         const rawDpr = window.devicePixelRatio || 1;
-        // Cap DPR per tier to stop excessive fillrate on high-DPI phones & laptops
+        // Cap DPR per tier to balance sharpness and fillrate across phones & desktops
         const dpr = clean === 'LOW'
             ? 1.0
-            : (clean === 'MEDIUM' ? Math.min(rawDpr, 1.25) : Math.min(rawDpr, 1.5));
+            : (clean === 'MEDIUM'
+                ? Math.min(rawDpr, 1.25)
+                : (clean === 'ULTRA' ? Math.min(rawDpr, 2.0) : Math.min(rawDpr, 1.5)));
         this.renderer.setPixelRatio(dpr);
         this.renderer.shadowMap.enabled = clean !== 'LOW';
         this.postProcessor.setQuality(clean);
         this.postProcessor.resize(window.innerWidth, window.innerHeight);
         this.environment.setQuality(clean);
         this.particles.setQuality(clean);
+        this.levelManager?.platformController?.setQuality?.(clean);
     }
 
     setQualityMode(quality) {
-        const mode = quality === 'LOW' || quality === 'MEDIUM' || quality === 'HIGH' ? quality : 'AUTO';
+        const mode = quality === 'LOW' || quality === 'MEDIUM' || quality === 'HIGH' || quality === 'ULTRA' ? quality : 'AUTO';
         this.qualityMode = mode;
         this._perfWarmup = 2.0;
         this._perfAccum = 0;
         this._perfFrames = 0;
         this._perfSlowStreak = 0;
+        this._adaptiveDprScale = 1.0;
         if (mode === 'AUTO') {
             const isLowMem = (navigator.deviceMemory && navigator.deviceMemory <= 4)
                 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && this.touchControls?.isTouchDevice);
@@ -1728,14 +1733,27 @@ export class GameManager {
             this._lastAvgFrameMs = avgMs;
             this._perfAccum = 0;
             this._perfFrames = 0;
-            if (avgMs > 30.0 && this.effectiveQuality !== 'LOW') {
+            if (avgMs > 30.0) {
                 this._perfSlowStreak += 1;
                 if (this._perfSlowStreak >= 2) {
-                    const nextTier = this.effectiveQuality === 'HIGH' ? 'MEDIUM' : 'LOW';
-                    this._applyEffectiveQuality(nextTier);
-                    this._perfSlowStreak = 0;
-                    this._perfWarmup = 2.5;
-                    this.ui.showBanner(`Auto-Performance → ${nextTier} for smoother FPS`, '#38bdf8', 1.8);
+                    if (this.effectiveQuality !== 'LOW') {
+                        const nextTier = this.effectiveQuality === 'ULTRA'
+                            ? 'HIGH'
+                            : (this.effectiveQuality === 'HIGH' ? 'MEDIUM' : 'LOW');
+                        this._applyEffectiveQuality(nextTier);
+                        this._perfSlowStreak = 0;
+                        this._perfWarmup = 2.5;
+                        this.ui.showBanner(`Auto-Performance → ${nextTier} for smoother FPS`, '#38bdf8', 1.8);
+                    } else if (avgMs > 38.0 && (this._adaptiveDprScale || 1.0) > 0.78) {
+                        this._adaptiveDprScale = Math.max(0.75, (this._adaptiveDprScale || 1.0) - 0.12);
+                        this.renderer.setPixelRatio(this._adaptiveDprScale);
+                        if (this.environment.dustMat?.uniforms?.uPixelRatio) {
+                            this.environment.dustMat.uniforms.uPixelRatio.value = this._adaptiveDprScale;
+                        }
+                        this.postProcessor.resize(window.innerWidth, window.innerHeight);
+                        this._perfSlowStreak = 0;
+                        this._perfWarmup = 2.5;
+                    }
                 }
             } else {
                 this._perfSlowStreak = 0;
@@ -2686,6 +2704,9 @@ export class GameManager {
                 activeParticles: this.particles.getActiveCount(),
                 drawCalls: this.renderer.info.render.calls,
                 triangles: this.renderer.info.render.triangles,
+                geometries: this.renderer.info.memory.geometries,
+                textures: this.renderer.info.memory.textures,
+                programs: this.renderer.info.programs ? this.renderer.info.programs.length : 0,
                 dpr: this.renderer.getPixelRatio(),
                 tutorialActive: this.tutorialActive,
             };

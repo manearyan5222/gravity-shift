@@ -96,6 +96,11 @@ export class ParticleSystem {
             this.maxParticles = 128;
             this.maxRings = 16;
             this.maxFlashes = 10;
+        } else if (quality === 'ULTRA') {
+            this.particleScale = 1.3;
+            this.maxParticles = 320;
+            this.maxRings = 32;
+            this.maxFlashes = 24;
         } else {
             this.particleScale = 1.0;
             this.maxParticles = 220;

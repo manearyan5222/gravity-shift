@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gravity-shift-shell-v12';
+const CACHE_NAME = 'gravity-shift-shell-v13';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -9,6 +9,9 @@ const PRECACHE_URLS = [
   './assets/icon-512.png',
   './vendor/three.module.min.js',
   './src/main.js',
+  './src/audio/CharacterVoiceBank.js',
+  './assets/voice/pilot/manifest.json',
+  './assets/voice/pilot/VS_WEL_01.mp3',
 ];
 
 self.addEventListener('install', (event) => {

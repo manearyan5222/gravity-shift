@@ -12,7 +12,7 @@ export class PostProcessor {
         this.scene = scene;
         this.camera = camera;
 
-        this.quality = 'HIGH'; // 'LOW' | 'MEDIUM' | 'HIGH'
+        this.quality = 'HIGH'; // 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA'
         this.supported = true;
         this.enabled = true;
 
@@ -178,7 +178,7 @@ export class PostProcessor {
             const dpr = this.renderer.getPixelRatio();
             const rw = Math.max(2, Math.floor(this.width * dpr));
             const rh = Math.max(2, Math.floor(this.height * dpr));
-            const bloomScale = this.quality === 'HIGH' ? 0.38 : 0.28;
+            const bloomScale = this.quality === 'ULTRA' ? 0.50 : (this.quality === 'HIGH' ? 0.38 : 0.28);
             const bw = Math.max(2, Math.floor(rw * bloomScale));
             const bh = Math.max(2, Math.floor(rh * bloomScale));
 
@@ -210,9 +210,10 @@ export class PostProcessor {
     setQuality(quality) {
         const prevQuality = this.quality;
         this.quality = quality;
+        const isUltra = quality === 'ULTRA';
         const isHigh = quality === 'HIGH';
         const isMed = quality === 'MEDIUM';
-        this.enabled = isHigh || isMed;
+        this.enabled = isUltra || isHigh || isMed;
 
         if (!this.enabled) {
             this._disposeTargets();
@@ -221,14 +222,14 @@ export class PostProcessor {
         }
 
         if (this.brightMat) {
-            this.brightMat.uniforms.uThreshold.value = 0.72;
-            this.brightMat.uniforms.uKnee.value = 0.22;
+            this.brightMat.uniforms.uThreshold.value = isUltra ? 0.68 : 0.72;
+            this.brightMat.uniforms.uKnee.value = isUltra ? 0.24 : 0.22;
         }
         if (this.compositeMat) {
-            this.compositeMat.uniforms.uBloomStrength.value = isHigh ? 0.46 : (isMed ? 0.30 : 0.0);
-            this.compositeMat.uniforms.uChromatic.value = isHigh ? 0.0010 : 0.0;
-            this.compositeMat.uniforms.uVignette.value = isHigh ? 0.22 : 0.16;
-            this.compositeMat.uniforms.uExposure.value = isHigh ? 1.08 : 1.06;
+            this.compositeMat.uniforms.uBloomStrength.value = isUltra ? 0.54 : (isHigh ? 0.46 : (isMed ? 0.30 : 0.0));
+            this.compositeMat.uniforms.uChromatic.value = isUltra ? 0.0012 : (isHigh ? 0.0010 : 0.0);
+            this.compositeMat.uniforms.uVignette.value = isUltra ? 0.24 : (isHigh ? 0.22 : 0.16);
+            this.compositeMat.uniforms.uExposure.value = isUltra ? 1.09 : (isHigh ? 1.08 : 1.06);
         }
     }
 
@@ -277,8 +278,8 @@ export class PostProcessor {
             this.renderer.setRenderTarget(this.blurTargetB);
             this.renderer.render(this._quadScene, this._quadCam);
 
-            // Second wider blur pass for creamy soft halos on HIGH only
-            if (this.quality === 'HIGH') {
+            // Second wider blur pass for creamy soft halos on HIGH & ULTRA
+            if (this.quality === 'HIGH' || this.quality === 'ULTRA') {
                 this.blurMat.uniforms.tDiffuse.value = this.blurTargetB.texture;
                 this.blurMat.uniforms.uDirection.value.set(2.5, 0);
                 this._quadMesh.material = this.blurMat;
