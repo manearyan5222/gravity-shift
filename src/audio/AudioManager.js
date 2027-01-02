@@ -122,10 +122,16 @@ export class AudioManager {
             this.sfxGain = this.ctx.createGain();
             this.sfxGain.gain.value = this._effectiveSfxGain();
             this.sfxGain.connect(this.compressor);
+
+            this.voice.attachContext(this.ctx, this.compressor);
         }
 
         if (this.ctx.state === 'suspended') {
-            this.ctx.resume().catch(() => {});
+            this.ctx.resume().then(() => {
+                this.voice.onAudioUnlocked();
+            }).catch(() => {});
+        } else {
+            this.voice.onAudioUnlocked();
         }
         if (!this.musicStarted) {
             this._startAdaptiveSoundtrack();
@@ -715,6 +721,7 @@ export class AudioManager {
             osc.start(t0);
             osc.stop(t0 + 0.26);
         });
+        this.voice.playRespawn();
     }
 
     playRobotDetectSfx() {
@@ -733,6 +740,7 @@ export class AudioManager {
             osc.start(t0);
             osc.stop(t0 + 0.09);
         });
+        this.voice.playDangerNearMiss('BOT');
     }
 
     playRobotAttackSfx() {
@@ -767,6 +775,7 @@ export class AudioManager {
         g.connect(this.sfxGain);
         osc.start(now);
         osc.stop(now + 0.22);
+        this.voice.playDangerNearMiss('NEAR_MISS');
     }
 
     playAchievementSfx() {
@@ -841,6 +850,7 @@ export class AudioManager {
             osc.start(t0);
             osc.stop(t0 + 0.13);
         });
+        this.voice.playDangerNearMiss('LASER');
     }
 
     playPlatformBreak() {
@@ -878,7 +888,6 @@ export class AudioManager {
                 osc.stop(t0 + 0.36);
             });
         }
-        this.voice.playCheckpoint();
     }
 
     playDeath() {
@@ -902,7 +911,6 @@ export class AudioManager {
             osc.stop(now + 0.44);
             this._playNoiseBurst(now, 0.28, 520, 1.0, 0.14, 'lowpass', this.sfxGain);
         }
-        this.voice.playRespawn();
     }
 
     playZoneEnter(type) {
@@ -982,7 +990,6 @@ export class AudioManager {
                 osc.stop(t0 + 0.58);
             });
         }
-        this.voice.playVictory();
     }
 
     playShiftTick(isMorphNow = false) {
@@ -1019,7 +1026,7 @@ export class AudioManager {
                 osc.stop(t0 + 0.30);
             });
         }
-        this.voice.playCheckpoint();
+        this.voice.playCollectItem('HELPER');
     }
 
     playCountdownTick(isGo = false) {

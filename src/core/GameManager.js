@@ -124,6 +124,7 @@ export class GameManager {
             onPlayerFinished: (msg) => {
                 if (msg.userId === this.multiplayer.youUserId) {
                     this.audio.playLevelComplete();
+                this.audio.voice.playVictory(msg.rank === 1 ? 'RACE_WIN' : 'CLEAR');
         this.audio.setIntensity('VICTORY');
                     this.ui.showBanner(`FINISH VERIFIED! RANK #${msg.rank}`, '#4ade80', 2.0);
                 } else {
@@ -231,6 +232,7 @@ export class GameManager {
                 this.audio.playBounce();
                 this.particles.emitBurst(pos, 0xfbbf24, 16, 6.2, 0.14, 0.45);
                 this.particles.emitRing(pos, this.player.gravity.getTargetUp(), 0xf59e0b, 2.8, 0.35);
+                this.audio.voice.playTakingDamage('BUMPER');
                 this.audio.dialogue.onUnexpectedEvent();
             },
             onPuzzlePhaseShift: (phase) => {
@@ -473,6 +475,7 @@ export class GameManager {
             },
             onMusicVolumeChange: (v) => this.audio.setMusicVolume(v),
             onSfxVolumeChange: (v) => this.audio.setSfxVolume(v),
+            onVoiceVolumeChange: (v) => this.audio.setVoiceVolume(v),
             onPopupMessagesChange: (enabled) => {
                 this.audio.setPopupMessagesEnabled(enabled);
                 this.ui.setPopupMessagesEnabled(enabled);
@@ -507,6 +510,7 @@ export class GameManager {
                 this.ui.updateMuteButtons({
                     musicMuted: this.audio.musicMuted,
                     sfxMuted: this.audio.sfxMuted,
+                    voiceMuted: this.audio.voice.muted,
                 });
             },
             onToggleSfxMute: () => {
@@ -514,6 +518,15 @@ export class GameManager {
                 this.ui.updateMuteButtons({
                     musicMuted: this.audio.musicMuted,
                     sfxMuted: this.audio.sfxMuted,
+                    voiceMuted: this.audio.voice.muted,
+                });
+            },
+            onToggleVoiceMute: () => {
+                this.audio.setVoiceMuted(!this.audio.voice.muted);
+                this.ui.updateMuteButtons({
+                    musicMuted: this.audio.musicMuted,
+                    sfxMuted: this.audio.sfxMuted,
+                    voiceMuted: this.audio.voice.muted,
                 });
             },
             onServerUrlChange: (url) => {
@@ -599,7 +612,9 @@ export class GameManager {
             this.audio.musicMuted,
             this.audio.sfxMuted,
             this.account.getServerUrl(),
-            this.audio.getDialogueLanguage()
+            this.audio.getDialogueLanguage(),
+            this.audio.voice.volume,
+            this.audio.voice.muted
         );
         this.progress = this._loadProgress();
         this.endlessBestDistance = this._loadSetting('gs_endless_best', 0);
@@ -723,6 +738,7 @@ export class GameManager {
         });
         this._loadPreviewScene();
         this.ui.showScreen('mainMenu');
+        this.audio.voice.playWelcome({ queueIfLocked: true });
         this._refreshAccountSummaries();
         this._initAccountSession();
 
@@ -980,15 +996,18 @@ export class GameManager {
             if (s.quality) this.setQualityMode(s.quality);
             if (typeof s.musicVol === 'number') this.audio.setMusicVolume(s.musicVol);
             if (typeof s.sfxVol === 'number') this.audio.setSfxVolume(s.sfxVol);
+            if (typeof s.voiceVol === 'number') this.audio.setVoiceVolume(s.voiceVol);
             if (typeof s.popupMsgsEnabled === 'boolean') {
                 this.audio.setPopupMessagesEnabled(s.popupMsgsEnabled);
                 this.ui.setPopupMessagesEnabled(s.popupMsgsEnabled);
             }
             if (typeof s.musicMuted === 'boolean') this.audio.setMusicMuted(s.musicMuted);
             if (typeof s.sfxMuted === 'boolean') this.audio.setSfxMuted(s.sfxMuted);
+            if (typeof s.voiceMuted === 'boolean') this.audio.setVoiceMuted(s.voiceMuted);
             this.ui.updateMuteButtons({
                 musicMuted: this.audio.musicMuted,
                 sfxMuted: this.audio.sfxMuted,
+                voiceMuted: this.audio.voice.muted,
             });
             if (typeof s.sensScale === 'number') {
                 this.sensitivityScale = s.sensScale;
@@ -1048,9 +1067,11 @@ export class GameManager {
                 quality: this._loadStringSetting('gs_quality', 'HIGH'),
                 musicVol: this.audio.musicVolume,
                 sfxVol: this.audio.sfxVolume,
+                voiceVol: this.audio.voice.volume,
                 popupMsgsEnabled: this.audio.getPopupMessagesEnabled(),
                 musicMuted: this.audio.musicMuted,
                 sfxMuted: this.audio.sfxMuted,
+                voiceMuted: this.audio.voice.muted,
                 sensScale: this.sensitivityScale,
                 viewMode: this.cameraController.mode,
                 mouseEnabled: this.mouseControlsEnabled,
@@ -1489,7 +1510,13 @@ export class GameManager {
         this.ui.setPointerLockHint(false, false);
         this.ui.showMultiplayerCountdown(null);
         this.remotePlayers.clear();
-        if (playerWon) this.audio.playLevelComplete();
+        if (playerWon) {
+            this.audio.playLevelComplete();
+            this.audio.voice.playVictory('RACE_WIN');
+        } else {
+            this.audio.playGameOverSfx();
+            this.audio.voice.playGameOver('RACE_LOSS');
+        }
         this.audio.setIntensity('VICTORY');
 
         const room = {
@@ -1596,8 +1623,12 @@ export class GameManager {
 
         if (msg.winnerUserId === this.multiplayer.youUserId) {
             this.audio.playLevelComplete();
-        this.audio.setIntensity('VICTORY');
+            this.audio.voice.playVictory('RACE_WIN');
+        } else {
+            this.audio.playGameOverSfx();
+            this.audio.voice.playGameOver('RACE_LOSS');
         }
+        this.audio.setIntensity('VICTORY');
         this.audio.setIntensity('VICTORY');
         this.account.restoreSession().catch(() => {});
         this.ui.showMultiplayerResults({
@@ -1748,6 +1779,7 @@ export class GameManager {
             this.player.customization?.characterId
         );
         this.ui.showBanner('TRAINING BAY (6 BAYS) — MASTER EVERYTHING OR SKIP', '#38bdf8', 2.0);
+        this.audio.voice.playTutorialStep(this.tutorialSteps[0]?.action || 'MOVE');
     }
 
     _advanceTutorialIfAction(action) {
@@ -1755,13 +1787,15 @@ export class GameManager {
         const step = this.tutorialSteps[this.tutorialStepIdx];
         if (step && step.action === action && this.tutorialStepIdx < this.tutorialSteps.length - 1) {
             this.tutorialStepIdx += 1;
+            const nextStep = this.tutorialSteps[this.tutorialStepIdx];
             this.ui.updateTutorialCard(
-                this.tutorialSteps[this.tutorialStepIdx],
+                nextStep,
                 this.tutorialStepIdx,
                 this.tutorialSteps.length,
                 this.player.customization?.characterId
             );
             this.audio.playCheckpoint();
+            this.audio.voice.playTutorialStep(nextStep?.action);
         }
     }
 
@@ -1770,13 +1804,15 @@ export class GameManager {
         const targetIdx = this.tutorialSteps.findIndex((s) => s.action === action);
         if (targetIdx > this.tutorialStepIdx) {
             this.tutorialStepIdx = targetIdx;
+            const curStep = this.tutorialSteps[this.tutorialStepIdx];
             this.ui.updateTutorialCard(
-                this.tutorialSteps[this.tutorialStepIdx],
+                curStep,
                 this.tutorialStepIdx,
                 this.tutorialSteps.length,
                 this.player.customization?.characterId
             );
             this.audio.playCheckpoint();
+            this.audio.voice.playTutorialStep(curStep?.action);
         }
     }
 
@@ -1784,12 +1820,14 @@ export class GameManager {
         if (!this.tutorialActive) return;
         if (this.tutorialStepIdx < this.tutorialSteps.length - 1) {
             this.tutorialStepIdx += 1;
+            const curStep = this.tutorialSteps[this.tutorialStepIdx];
             this.ui.updateTutorialCard(
-                this.tutorialSteps[this.tutorialStepIdx],
+                curStep,
                 this.tutorialStepIdx,
                 this.tutorialSteps.length,
                 this.player.customization?.characterId
             );
+            this.audio.voice.playTutorialStep(curStep?.action);
         } else {
             this._finishTutorial(false);
         }
@@ -1805,6 +1843,9 @@ export class GameManager {
         this.tutorialActive = false;
         this.tutorialReturnLevel = null;
         this.ui.updateTutorialCard(null);
+        if (!skipped) {
+            this.audio.voice.playTutorialStep('COMPLETE');
+        }
         if (target.type === 'level') {
             this.startLevel(target.index ?? 0, true);
         } else {
@@ -2220,6 +2261,7 @@ export class GameManager {
             this.touchControls.isActive()
         );
         this.ui.showBanner(`LEVEL ${level.id}: ${level.name.toUpperCase()}`, '#34d399', 2.0);
+        this.audio.voice.playWelcome({ preempt: false, queueIfLocked: false });
     }
 
     startInfinity() {
@@ -2259,6 +2301,7 @@ export class GameManager {
             this.touchControls.isActive()
         );
         this.ui.showBanner('INFINITY MODE — 1 LIFE ONLY', '#fbbf24', 2.2);
+        this.audio.voice.playWelcome({ preempt: false, queueIfLocked: false });
     }
 
     startPuzzle(index) {
@@ -2298,9 +2341,11 @@ export class GameManager {
             this.touchControls.isActive()
         );
         this.ui.showBanner(`GRAVITY SHIFT ${arena.num}: ${arena.name.toUpperCase()}`, '#2dd4bf', 2.0);
+        this.audio.voice.playWelcome({ preempt: false, queueIfLocked: false });
     }
 
     restartLevel() {
+        this.audio.voice.playRestart();
         if (this.levelManager.isTutorial) {
             this.startTutorial(this.tutorialReturnLevel || { type: 'menu' });
         } else if (this.levelManager.isEndless) {
@@ -2414,6 +2459,7 @@ export class GameManager {
         if (!pu) return;
         this.player.applyPowerUp(pu.type);
         this.audio.playCheckpoint();
+        this.audio.voice.playCollectItem(pu.type);
         this.audio.dialogue.onSecretDiscovery();
         this.particles.emitBurst(pu.position, pu.meta.color, 26, 7.0, 0.16, 0.6);
         this.particles.emitRing(pu.position, this.player.gravity.getTargetUp(), pu.meta.color, 3.6, 0.45);
@@ -2427,6 +2473,7 @@ export class GameManager {
             if (absorbed === 'SHIELD' || absorbed === 'TITAN_GUARD') {
                 const label = absorbed === 'SHIELD' ? 'SHIELD ABSORBED HAZARD!' : 'TITAN GUARD DEFLECTED HAZARD!';
                 this.audio.playBounce();
+                this.audio.voice.playTakingDamage(absorbed);
                 this.audio.dialogue.onUnexpectedSurvival();
                 this.particles.emitBurst(this.player.getCenter(), 0x38bdf8, 24, 7.0, 0.16, 0.55);
                 this.particles.emitRing(this.player.getCenter(), this.player.gravity.getTargetUp(), 0x38bdf8, 3.6, 0.45);
@@ -2448,6 +2495,7 @@ export class GameManager {
         this.audio.playDeath();
         const isFallDeath = /OUT OF|DRIFTED|LOST CONTACT|BOUND/i.test(reason);
         if (isFallDeath) this.audio.playFallingSfx();
+        this.audio.voice.playTakingDamage(reason);
         this.audio.dialogue.onDeath(reason);
         this.ui.triggerDeathFlash();
         const suffix = this.levelManager.isEndless
@@ -2475,9 +2523,12 @@ export class GameManager {
             isNewBest = true;
         }
         if (isNewBest && this.endlessDistance >= 20) {
+            this.audio.playHighScoreSfx();
+            this.audio.voice.playVictory('HIGH_SCORE');
             this.audio.dialogue.onHighScore();
         } else {
             this.audio.playGameOverSfx();
+            this.audio.voice.playGameOver('INFINITY');
         }
         this._refreshAccountSummaries();
         this.account.saveRecord({
@@ -2546,18 +2597,37 @@ export class GameManager {
         const level = this.levelManager.currentLevel;
         const collectedCount = this.levelManager.coinController.collectedCount;
         if (this.levelManager.isPuzzle) {
+            const hadPrevPuzzle = Boolean(this.puzzleProgress[level.id]);
+            const hasNextPuzzle = this.levelManager.puzzleIndex < this.levelManager.getPuzzleArenaCount() - 1;
             this._savePuzzleRecord(level.id, this.levelElapsed, collectedCount);
+            if (!hadPrevPuzzle && hasNextPuzzle) {
+                this.audio.voice.playUnlockLevel('PUZZLE');
+            } else {
+                this.audio.voice.playVictory(this.deaths === 0 ? 'FLAWLESS' : 'PUZZLE');
+            }
             this.ui.showLevelComplete({
                 level,
                 time: this.levelElapsed,
                 deaths: this.deaths,
                 coinText: this.levelManager.coinController.getStatusText(),
-                hasNextLevel: this.levelManager.puzzleIndex < this.levelManager.getPuzzleArenaCount() - 1,
+                hasNextLevel: hasNextPuzzle,
             });
             return;
         }
         const hadPrev = Boolean(this.progress[level.id]);
+        const hasNextLevel = this.levelManager.currentIndex < this.levelManager.getLevelCount() - 1;
         const isNewBest = this._saveLevelRecord(level.id, this.levelElapsed, collectedCount);
+        if (!hasNextLevel) {
+            this.audio.voice.playVictory('CAMPAIGN_FINAL');
+        } else if (!hadPrev) {
+            this.audio.voice.playUnlockLevel('LEVEL');
+        } else if (this.deaths === 0) {
+            this.audio.voice.playVictory('FLAWLESS');
+        } else if (isNewBest) {
+            this.audio.voice.playVictory('HIGH_SCORE');
+        } else {
+            this.audio.voice.playVictory('CLEAR');
+        }
         if (hadPrev && isNewBest) {
             this.audio.dialogue.onHighScore();
         } else {
@@ -2569,7 +2639,7 @@ export class GameManager {
             time: this.levelElapsed,
             deaths: this.deaths,
             coinText: this.levelManager.coinController.getStatusText(),
-            hasNextLevel: this.levelManager.currentIndex < this.levelManager.getLevelCount() - 1,
+            hasNextLevel,
         });
     }
 
@@ -2673,6 +2743,7 @@ export class GameManager {
                     (coin) => {
                         this.endlessCoins += 1;
                         this.audio.playCoin();
+                        this.audio.voice.playCollectItem('COIN');
                         this.particles.emitBurst(coin.position, 0xfacc15, 22, 6.5, 0.14, 0.55);
                         this.ui.showBanner(`COIN +1 (TOTAL: ${this.endlessCoins})`, '#facc15', 1.2);
                     },
@@ -2767,8 +2838,10 @@ export class GameManager {
                         this.particles.emitRing(coin.position, this.player.gravity.getTargetUp(), 0xfde047, 3.0, 0.4);
                         const allDone = this.levelManager.coinController.areAllCollected();
                         if (allDone) {
+                            this.audio.voice.playUnlockLevel('PORTAL');
                             this.audio.dialogue.onPerfectMove();
                         } else {
+                            this.audio.voice.playCollectItem('COIN');
                             this.audio.dialogue.onSecretDiscovery();
                         }
                         this.ui.showBanner(
@@ -2896,6 +2969,9 @@ export class GameManager {
                 const curZoneType = currentZone ? currentZone.type : null;
                 if (curZoneType && curZoneType !== this.lastZoneType) {
                     this.audio.playZoneEnter(curZoneType);
+                    if (curZoneType === 'FAST') {
+                        this.audio.voice.speakEvent('JUMP_MOVE', 1, { preferredIds: ['VS_JMP_06', 'VS_JMP_03'], queueIfLocked: false });
+                    }
                 }
                 this.lastZoneType = curZoneType;
 

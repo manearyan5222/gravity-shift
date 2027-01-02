@@ -1,0 +1,574 @@
+{
+  "generator": "VoiceStudio (https://github.com/debpalash/VoiceStudio)",
+  "engine": "kittentts",
+  "model": "KittenML/kitten-tts-mini-0.8",
+  "modelLicense": "Apache-2.0",
+  "voiceId": "expr-voice-2-m",
+  "voiceLabel": "Jasper (Futuristic Pilot DSP)",
+  "format": "mp3",
+  "sampleRateHz": 24000,
+  "bitrateKbps": 64,
+  "count": 70,
+  "clips": [
+    {
+      "id": "VS_WEL_01",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Gravity Shift systems online. Suit calibrated, Pilot!",
+      "durationSec": 4.041,
+      "file": "./assets/voice/pilot/VS_WEL_01.mp3"
+    },
+    {
+      "id": "VS_WEL_02",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Orbital thrusters warmed up. Ready to bend some physics?",
+      "durationSec": 3.76,
+      "file": "./assets/voice/pilot/VS_WEL_02.mp3"
+    },
+    {
+      "id": "VS_WEL_03",
+      "category": "WELCOME_START",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Welcome aboard the visor link. Pick a sector and launch!",
+      "durationSec": 3.809,
+      "file": "./assets/voice/pilot/VS_WEL_03.mp3"
+    },
+    {
+      "id": "VS_WEL_04",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Reactor steady, boots magnetized. Let's make space our floor!",
+      "durationSec": 4.197,
+      "file": "./assets/voice/pilot/VS_WEL_04.mp3"
+    },
+    {
+      "id": "VS_WEL_05",
+      "category": "WELCOME_START",
+      "tone": "DIRECT",
+      "text": "Entering zero-margin orbit. Stay sharp out there, Pilot!",
+      "durationSec": 4.014,
+      "file": "./assets/voice/pilot/VS_WEL_05.mp3"
+    },
+    {
+      "id": "VS_WEL_06",
+      "category": "WELCOME_START",
+      "tone": "EXCITED",
+      "text": "Sector telemetry locked. Show gravity who runs this ship!",
+      "durationSec": 3.913,
+      "file": "./assets/voice/pilot/VS_WEL_06.mp3"
+    },
+    {
+      "id": "TUT_MOVE",
+      "category": "TUTORIAL_STEP",
+      "tone": "CURIOUS",
+      "text": "Bay one! Move forward across the deck using your thrusters.",
+      "durationSec": 4.143,
+      "file": "./assets/voice/pilot/TUT_MOVE.mp3"
+    },
+    {
+      "id": "TUT_JUMP",
+      "category": "TUTORIAL_STEP",
+      "tone": "EXCITED",
+      "text": "Bay two! Clear the gap! Hold jump slightly longer for maximum arc.",
+      "durationSec": 5.19,
+      "file": "./assets/voice/pilot/TUT_JUMP.mp3"
+    },
+    {
+      "id": "TUT_GRAVITY",
+      "category": "TUTORIAL_STEP",
+      "tone": "EXCITED",
+      "text": "Bay three! Rotate gravity ninety degrees to walk walls, or flip straight to the ceiling!",
+      "durationSec": 5.804,
+      "file": "./assets/voice/pilot/TUT_GRAVITY.mp3"
+    },
+    {
+      "id": "TUT_CAMERA",
+      "category": "TUTORIAL_STEP",
+      "tone": "DIRECT",
+      "text": "Bay four! Sweep your camera view or toggle first-person visor mode anytime.",
+      "durationSec": 5.447,
+      "file": "./assets/voice/pilot/TUT_CAMERA.mp3"
+    },
+    {
+      "id": "TUT_ZONES",
+      "category": "TUTORIAL_STEP",
+      "tone": "CURIOUS",
+      "text": "Bay five! Watch the deck! Orange boosts your sprint speed; indigo locks precision control.",
+      "durationSec": 6.328,
+      "file": "./assets/voice/pilot/TUT_ZONES.mp3"
+    },
+    {
+      "id": "TUT_PLATFORMS",
+      "category": "TUTORIAL_STEP",
+      "tone": "DIRECT",
+      "text": "Bay six! Moving, crumbling, and bounce pads ahead. Don't worry, the safety deck has you covered!",
+      "durationSec": 6.569,
+      "file": "./assets/voice/pilot/TUT_PLATFORMS.mp3"
+    },
+    {
+      "id": "TUT_OBSTACLES",
+      "category": "TUTORIAL_STEP",
+      "tone": "DIRECT",
+      "text": "Bay seven! Read every warning sign! Amber beams telegraph before firing, and blades mark their reach.",
+      "durationSec": 7.219,
+      "file": "./assets/voice/pilot/TUT_OBSTACLES.mp3"
+    },
+    {
+      "id": "TUT_GOAL",
+      "category": "TUTORIAL_STEP",
+      "tone": "EXCITED",
+      "text": "Final bay! Grab shields and helper boosts, watch out for hunters, and step into the exit portal!",
+      "durationSec": 5.671,
+      "file": "./assets/voice/pilot/TUT_GOAL.mp3"
+    },
+    {
+      "id": "TUT_COMPLETE",
+      "category": "TUTORIAL_STEP",
+      "tone": "EXCITED",
+      "text": "Training complete! Full suit clearance granted, let's fly!",
+      "durationSec": 3.779,
+      "file": "./assets/voice/pilot/TUT_COMPLETE.mp3"
+    },
+    {
+      "id": "VS_GRV_01",
+      "category": "GRAVITY_SWITCH",
+      "tone": "EXCITED",
+      "text": "Flipping the horizon!",
+      "durationSec": 1.075,
+      "file": "./assets/voice/pilot/VS_GRV_01.mp3"
+    },
+    {
+      "id": "VS_GRV_02",
+      "category": "GRAVITY_SWITCH",
+      "tone": "EXCITED",
+      "text": "Inverting down vector!",
+      "durationSec": 1.324,
+      "file": "./assets/voice/pilot/VS_GRV_02.mp3"
+    },
+    {
+      "id": "VS_GRV_03",
+      "category": "GRAVITY_SWITCH",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Locking onto the wall!",
+      "durationSec": 1.128,
+      "file": "./assets/voice/pilot/VS_GRV_03.mp3"
+    },
+    {
+      "id": "VS_GRV_04",
+      "category": "GRAVITY_SWITCH",
+      "tone": "EXCITED",
+      "text": "Ceiling is the new floor!",
+      "durationSec": 1.5,
+      "file": "./assets/voice/pilot/VS_GRV_04.mp3"
+    },
+    {
+      "id": "VS_GRV_05",
+      "category": "GRAVITY_SWITCH",
+      "tone": "DIRECT",
+      "text": "Gravity vector shifted!",
+      "durationSec": 1.363,
+      "file": "./assets/voice/pilot/VS_GRV_05.mp3"
+    },
+    {
+      "id": "VS_GRV_06",
+      "category": "GRAVITY_SWITCH",
+      "tone": "SURPRISED",
+      "text": "Hold tight, axis rotating!",
+      "durationSec": 1.888,
+      "file": "./assets/voice/pilot/VS_GRV_06.mp3"
+    },
+    {
+      "id": "VS_GRV_07",
+      "category": "GRAVITY_SWITCH",
+      "tone": "DIRECT",
+      "text": "Realigning magnetic boots!",
+      "durationSec": 1.602,
+      "file": "./assets/voice/pilot/VS_GRV_07.mp3"
+    },
+    {
+      "id": "VS_GRV_08",
+      "category": "GRAVITY_SWITCH",
+      "tone": "EXCITED",
+      "text": "Vector locked, keep moving!",
+      "durationSec": 1.626,
+      "file": "./assets/voice/pilot/VS_GRV_08.mp3"
+    },
+    {
+      "id": "VS_JMP_01",
+      "category": "JUMP_MOVE",
+      "tone": "EXCITED",
+      "text": "Boost engaged!",
+      "durationSec": 1.003,
+      "file": "./assets/voice/pilot/VS_JMP_01.mp3"
+    },
+    {
+      "id": "VS_JMP_02",
+      "category": "JUMP_MOVE",
+      "tone": "EXCITED",
+      "text": "Airborne!",
+      "durationSec": 0.562,
+      "file": "./assets/voice/pilot/VS_JMP_02.mp3"
+    },
+    {
+      "id": "VS_JMP_03",
+      "category": "JUMP_MOVE",
+      "tone": "EXCITED",
+      "text": "Full thruster impulse!",
+      "durationSec": 1.27,
+      "file": "./assets/voice/pilot/VS_JMP_03.mp3"
+    },
+    {
+      "id": "VS_JMP_04",
+      "category": "JUMP_MOVE",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Clean launch!",
+      "durationSec": 0.841,
+      "file": "./assets/voice/pilot/VS_JMP_04.mp3"
+    },
+    {
+      "id": "VS_JMP_05",
+      "category": "JUMP_MOVE",
+      "tone": "EXCITED",
+      "text": "Orbit leap!",
+      "durationSec": 0.714,
+      "file": "./assets/voice/pilot/VS_JMP_05.mp3"
+    },
+    {
+      "id": "VS_JMP_06",
+      "category": "JUMP_MOVE",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Momentum looking sharp!",
+      "durationSec": 1.322,
+      "file": "./assets/voice/pilot/VS_JMP_06.mp3"
+    },
+    {
+      "id": "VS_COL_01",
+      "category": "COLLECT_ITEM",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Energy core secured!",
+      "durationSec": 1.402,
+      "file": "./assets/voice/pilot/VS_COL_01.mp3"
+    },
+    {
+      "id": "VS_COL_02",
+      "category": "COLLECT_ITEM",
+      "tone": "EXCITED",
+      "text": "Ooh, telemetry boost collected!",
+      "durationSec": 2.251,
+      "file": "./assets/voice/pilot/VS_COL_02.mp3"
+    },
+    {
+      "id": "VS_COL_03",
+      "category": "COLLECT_ITEM",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Armor shield active, one free hit!",
+      "durationSec": 2.095,
+      "file": "./assets/voice/pilot/VS_COL_03.mp3"
+    },
+    {
+      "id": "VS_COL_04",
+      "category": "COLLECT_ITEM",
+      "tone": "EXCITED",
+      "text": "Aero thrusters boosted! Fly higher!",
+      "durationSec": 2.799,
+      "file": "./assets/voice/pilot/VS_COL_04.mp3"
+    },
+    {
+      "id": "VS_COL_05",
+      "category": "COLLECT_ITEM",
+      "tone": "EXCITED",
+      "text": "Magnet field online! Pulling nearby cores!",
+      "durationSec": 3.343,
+      "file": "./assets/voice/pilot/VS_COL_05.mp3"
+    },
+    {
+      "id": "VS_COL_06",
+      "category": "COLLECT_ITEM",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Helper drone boost received! Nice teamwork!",
+      "durationSec": 3.071,
+      "file": "./assets/voice/pilot/VS_COL_06.mp3"
+    },
+    {
+      "id": "VS_DNG_01",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "SHOUTING",
+      "text": "Heads up! Hunter drone locking onto our signal!",
+      "durationSec": 2.974,
+      "file": "./assets/voice/pilot/VS_DNG_01.mp3"
+    },
+    {
+      "id": "VS_DNG_02",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "SURPRISED",
+      "text": "That laser beam nearly clipped our visor!",
+      "durationSec": 2.086,
+      "file": "./assets/voice/pilot/VS_DNG_02.mp3"
+    },
+    {
+      "id": "VS_DNG_03",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "EXCITED",
+      "text": "Whoa! Razor-close dodge, keep your momentum!",
+      "durationSec": 3.151,
+      "file": "./assets/voice/pilot/VS_DNG_03.mp3"
+    },
+    {
+      "id": "VS_DNG_04",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "SHOUTING",
+      "text": "Warning! Gravitational pull spiking nearby!",
+      "durationSec": 3.223,
+      "file": "./assets/voice/pilot/VS_DNG_04.mp3"
+    },
+    {
+      "id": "VS_DNG_05",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "SHOUTING",
+      "text": "Threat closing in fast, shift the axis now!",
+      "durationSec": 2.531,
+      "file": "./assets/voice/pilot/VS_DNG_05.mp3"
+    },
+    {
+      "id": "VS_DNG_06",
+      "category": "DANGER_NEAR_MISS",
+      "tone": "SURPRISED",
+      "text": "Heart rate spiked! Smooth escape, Pilot!",
+      "durationSec": 3.236,
+      "file": "./assets/voice/pilot/VS_DNG_06.mp3"
+    },
+    {
+      "id": "VS_DMG_01",
+      "category": "TAKING_DAMAGE",
+      "tone": "SURPRISED",
+      "text": "Shield absorbed the impact! Armor holding!",
+      "durationSec": 2.914,
+      "file": "./assets/voice/pilot/VS_DMG_01.mp3"
+    },
+    {
+      "id": "VS_DMG_02",
+      "category": "TAKING_DAMAGE",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Titan plating deflected that hit! Keep pushing!",
+      "durationSec": 3.329,
+      "file": "./assets/voice/pilot/VS_DMG_02.mp3"
+    },
+    {
+      "id": "VS_DMG_03",
+      "category": "TAKING_DAMAGE",
+      "tone": "SURPRISED",
+      "text": "Impact! Magnetic bumper knocked us wide!",
+      "durationSec": 2.893,
+      "file": "./assets/voice/pilot/VS_DMG_03.mp3"
+    },
+    {
+      "id": "VS_DMG_04",
+      "category": "TAKING_DAMAGE",
+      "tone": "ANGRY",
+      "text": "Hull breach! Suit pressure dropping!",
+      "durationSec": 2.513,
+      "file": "./assets/voice/pilot/VS_DMG_04.mp3"
+    },
+    {
+      "id": "VS_DMG_05",
+      "category": "TAKING_DAMAGE",
+      "tone": "FRUSTRATED",
+      "text": "Oof! That hazard hit hard, recalibrating!",
+      "durationSec": 3.419,
+      "file": "./assets/voice/pilot/VS_DMG_05.mp3"
+    },
+    {
+      "id": "VS_DMG_06",
+      "category": "TAKING_DAMAGE",
+      "tone": "DISAPPOINTED",
+      "text": "Drift alert! We slipped clean off the deck!",
+      "durationSec": 2.995,
+      "file": "./assets/voice/pilot/VS_DMG_06.mp3"
+    },
+    {
+      "id": "VS_CMP_01",
+      "category": "LEVEL_COMPLETE",
+      "tone": "EXCITED",
+      "text": "Sector cleared! Telemetry looks phenomenal!",
+      "durationSec": 2.98,
+      "file": "./assets/voice/pilot/VS_CMP_01.mp3"
+    },
+    {
+      "id": "VS_CMP_02",
+      "category": "LEVEL_COMPLETE",
+      "tone": "EXCITED",
+      "text": "Touchdown inside the portal! Smooth flying!",
+      "durationSec": 3.209,
+      "file": "./assets/voice/pilot/VS_CMP_02.mp3"
+    },
+    {
+      "id": "VS_CMP_03",
+      "category": "LEVEL_COMPLETE",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Another orbital run in the bag! Nicely handled!",
+      "durationSec": 3.337,
+      "file": "./assets/voice/pilot/VS_CMP_03.mp3"
+    },
+    {
+      "id": "VS_CMP_04",
+      "category": "LEVEL_COMPLETE",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Zero panic, clean navigation. Sector complete!",
+      "durationSec": 3.831,
+      "file": "./assets/voice/pilot/VS_CMP_04.mp3"
+    },
+    {
+      "id": "VS_CMP_05",
+      "category": "LEVEL_COMPLETE",
+      "tone": "EXCITED",
+      "text": "Puzzle solved! Physics never stood a chance!",
+      "durationSec": 3.149,
+      "file": "./assets/voice/pilot/VS_CMP_05.mp3"
+    },
+    {
+      "id": "VS_VIC_01",
+      "category": "VICTORY",
+      "tone": "EXCITED",
+      "text": "Flawless victory! Not a single scratch on the suit!",
+      "durationSec": 3.323,
+      "file": "./assets/voice/pilot/VS_VIC_01.mp3"
+    },
+    {
+      "id": "VS_VIC_02",
+      "category": "VICTORY",
+      "tone": "EXCITED",
+      "text": "Full campaign conquered! You are master of all six axes!",
+      "durationSec": 3.808,
+      "file": "./assets/voice/pilot/VS_VIC_02.mp3"
+    },
+    {
+      "id": "VS_VIC_03",
+      "category": "VICTORY",
+      "tone": "EXCITED",
+      "text": "New personal record! Beat that telemetry!",
+      "durationSec": 3.066,
+      "file": "./assets/voice/pilot/VS_VIC_03.mp3"
+    },
+    {
+      "id": "VS_VIC_04",
+      "category": "VICTORY",
+      "tone": "EXCITED",
+      "text": "First place across the finish line! Unstoppable!",
+      "durationSec": 3.246,
+      "file": "./assets/voice/pilot/VS_VIC_04.mp3"
+    },
+    {
+      "id": "VS_VIC_05",
+      "category": "VICTORY",
+      "tone": "EXCITED",
+      "text": "Mission victory confirmed! Orbital legend status!",
+      "durationSec": 3.573,
+      "file": "./assets/voice/pilot/VS_VIC_05.mp3"
+    },
+    {
+      "id": "VS_OVR_01",
+      "category": "GAME_OVER",
+      "tone": "DISAPPOINTED",
+      "text": "Run terminated! Zero lives left in Infinity mode!",
+      "durationSec": 3.72,
+      "file": "./assets/voice/pilot/VS_OVR_01.mp3"
+    },
+    {
+      "id": "VS_OVR_02",
+      "category": "GAME_OVER",
+      "tone": "DISAPPOINTED",
+      "text": "Signal lost in deep orbit. Ready for another drop?",
+      "durationSec": 3.729,
+      "file": "./assets/voice/pilot/VS_OVR_02.mp3"
+    },
+    {
+      "id": "VS_OVR_03",
+      "category": "GAME_OVER",
+      "tone": "FRUSTRATED",
+      "text": "Ghost racer beat us to the gate! Rematch time!",
+      "durationSec": 3.371,
+      "file": "./assets/voice/pilot/VS_OVR_03.mp3"
+    },
+    {
+      "id": "VS_OVR_04",
+      "category": "GAME_OVER",
+      "tone": "DIRECT",
+      "text": "Hull offline. Telemetry saved — spin it back up!",
+      "durationSec": 3.732,
+      "file": "./assets/voice/pilot/VS_OVR_04.mp3"
+    },
+    {
+      "id": "VS_RST_01",
+      "category": "RESTART",
+      "tone": "EXCITED",
+      "text": "Resetting sector clock. Fresh run, let's go!",
+      "durationSec": 3.394,
+      "file": "./assets/voice/pilot/VS_RST_01.mp3"
+    },
+    {
+      "id": "VS_RST_02",
+      "category": "RESTART",
+      "tone": "EXCITED",
+      "text": "Rewinding thrusters! Clean slate right now!",
+      "durationSec": 3.256,
+      "file": "./assets/voice/pilot/VS_RST_02.mp3"
+    },
+    {
+      "id": "VS_RST_03",
+      "category": "RESTART",
+      "tone": "DIRECT",
+      "text": "Back on the launch pad. Faster this time!",
+      "durationSec": 2.854,
+      "file": "./assets/voice/pilot/VS_RST_03.mp3"
+    },
+    {
+      "id": "VS_RST_04",
+      "category": "RESTART",
+      "tone": "EXCITED",
+      "text": "Checkpoint restored! Back in action!",
+      "durationSec": 2.624,
+      "file": "./assets/voice/pilot/VS_RST_04.mp3"
+    },
+    {
+      "id": "VS_ULK_01",
+      "category": "UNLOCK_LEVEL",
+      "tone": "EXCITED",
+      "text": "All cores gathered! Exit portal is wide open!",
+      "durationSec": 3.451,
+      "file": "./assets/voice/pilot/VS_ULK_01.mp3"
+    },
+    {
+      "id": "VS_ULK_02",
+      "category": "UNLOCK_LEVEL",
+      "tone": "EXCITED",
+      "text": "New sector unlocked! Higher orbits await!",
+      "durationSec": 3.148,
+      "file": "./assets/voice/pilot/VS_ULK_02.mp3"
+    },
+    {
+      "id": "VS_ULK_03",
+      "category": "UNLOCK_LEVEL",
+      "tone": "GENUINELY_IMPRESSED",
+      "text": "Access granted! Next gravity arena unlocked!",
+      "durationSec": 3.533,
+      "file": "./assets/voice/pilot/VS_ULK_03.mp3"
+    },
+    {
+      "id": "VS_ULK_04",
+      "category": "UNLOCK_LEVEL",
+      "tone": "EXCITED",
+      "text": "Portal energized! Head straight for extraction!",
+      "durationSec": 3.205,
+      "file": "./assets/voice/pilot/VS_ULK_04.mp3"
+    },
+    {
+      "id": "VS_ULK_05",
+      "category": "UNLOCK_LEVEL",
+      "tone": "EXCITED",
+      "text": "Clearance upgraded! New challenge coordinates ready!",
+      "durationSec": 3.521,
+      "file": "./assets/voice/pilot/VS_ULK_05.mp3"
+    }
+  ]
+}

@@ -135,6 +135,9 @@ export class UIManager {
             sfxSlider: document.getElementById('setting-sfx'),
             sfxVal: document.getElementById('setting-sfx-val'),
             btnMuteSfx: document.getElementById('btn-mute-sfx'),
+            voiceSlider: document.getElementById('setting-voice'),
+            voiceVal: document.getElementById('setting-voice-val'),
+            btnMuteVoice: document.getElementById('btn-mute-voice'),
             popupMsgsSelect: document.getElementById('setting-popup-msgs'),
             dialogueLangSelect: document.getElementById('setting-dialogue-lang'),
             serverUrlInput: document.getElementById('setting-server-url'),
@@ -346,8 +349,15 @@ export class UIManager {
             this.handlers.onSfxVolumeChange(v);
         });
 
+        this.el.voiceSlider?.addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            if (this.el.voiceVal) this.el.voiceVal.textContent = `${Math.round(v * 100)}%`;
+            this.handlers.onVoiceVolumeChange?.(v);
+        });
+
         this.el.btnMuteMusic?.addEventListener('click', () => this.handlers.onToggleMusicMute());
         this.el.btnMuteSfx?.addEventListener('click', () => this.handlers.onToggleSfxMute());
+        this.el.btnMuteVoice?.addEventListener('click', () => this.handlers.onToggleVoiceMute?.());
         this.el.popupMsgsSelect?.addEventListener('change', (e) => {
             this.handlers.onPopupMessagesChange?.(e.target.value === 'ON');
         });
@@ -464,14 +474,18 @@ export class UIManager {
         musicMuted = false,
         sfxMuted = false,
         serverUrl = '',
-        dialogueLang = 'hindi'
+        dialogueLang = 'hindi',
+        voiceVol = 0.85,
+        voiceMuted = false
     ) {
         this.el.musicSlider.value = String(musicVol);
         this.el.musicVal.textContent = `${Math.round(musicVol * 100)}%`;
         this.el.sfxSlider.value = String(sfxVol);
         this.el.sfxVal.textContent = `${Math.round(sfxVol * 100)}%`;
+        if (this.el.voiceSlider) this.el.voiceSlider.value = String(voiceVol);
+        if (this.el.voiceVal) this.el.voiceVal.textContent = `${Math.round(voiceVol * 100)}%`;
         this.setPopupMessagesEnabled(popupMsgsEnabled);
-        this.updateMuteButtons({ musicMuted, sfxMuted });
+        this.updateMuteButtons({ musicMuted, sfxMuted, voiceMuted });
         if (this.el.serverUrlInput && serverUrl) {
             this.el.serverUrlInput.value = serverUrl;
         }
@@ -514,7 +528,7 @@ export class UIManager {
         }
     }
 
-    updateMuteButtons({ musicMuted, sfxMuted }) {
+    updateMuteButtons({ musicMuted, sfxMuted, voiceMuted }) {
         const apply = (btn, isMuted) => {
             if (!btn) return;
             btn.classList.toggle('muted', Boolean(isMuted));
@@ -522,6 +536,7 @@ export class UIManager {
         };
         apply(this.el.btnMuteMusic, musicMuted);
         apply(this.el.btnMuteSfx, sfxMuted);
+        if (typeof voiceMuted === 'boolean') apply(this.el.btnMuteVoice, voiceMuted);
     }
 
     setQuality(quality) {
@@ -594,6 +609,10 @@ export class UIManager {
             if (!el) return;
             el.classList.toggle('hidden', key !== name);
         });
+        if (name !== 'hud' && name !== 'mainMenu') {
+            this.miniBubble?.hide();
+            this.voiceCaptionTimer = 0;
+        }
     }
 
     showHudAndOverlay(overlayName) {
@@ -1109,6 +1128,13 @@ export class UIManager {
 
     showVoiceCaption(text, tone = 'SARCASTIC', duration = 2.8) {
         if (!this.el.hudVoiceCaption || !text) return;
+        const hudVisible = this.screens.hud && !this.screens.hud.classList.contains('hidden');
+        const menuVisible = this.screens.mainMenu && !this.screens.mainMenu.classList.contains('hidden');
+        if (!hudVisible && !menuVisible) {
+            this.miniBubble?.hide();
+            this.voiceCaptionTimer = 0;
+            return;
+        }
         if (this.el.hudTutorialCard && !this.el.hudTutorialCard.classList.contains('hidden')) {
             this.miniBubble?.hide();
             return;
